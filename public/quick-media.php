@@ -3,27 +3,10 @@
  * QuickWP v2 - Upload Media Controller
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/partials/bootstrap.php';
 
 use QuickWP\QuickWP;
-use QuickWP\Config\ConfigLoader;
-use QuickWP\Http\AccessControl;
 use QuickWP\Http\CsrfProtection;
-
-// Initialize
-$baseDir = dirname(__DIR__);
-$loader = new ConfigLoader($baseDir);
-$siteKey = $loader->resolveSiteKey();
-$config = $loader->createSiteConfig($siteKey);
-
-// Enforce access
-$access = new AccessControl($config);
-$access->enforce();
-
-$siteSuffix = $siteKey !== '' ? '?site=' . urlencode($siteKey) : '';
-
-// Initialize QuickWP
-$qwp = new QuickWP($config);
 
 $message = null;
 $error = null;
@@ -89,127 +72,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Navigation links
-$navLinks = [
-    ['url' => 'index.php', 'label' => 'Home'],
-    ['url' => 'quick-post.php', 'label' => 'Post'],
-    ['url' => 'quick-page.php', 'label' => 'Page'],
-    ['url' => 'quick-media.php', 'label' => 'Media', 'active' => true],
-    ['url' => 'quick-cpt.php', 'label' => 'CPT'],
-    ['url' => 'quick-taxonomy.php', 'label' => 'Taxonomy'],
-    ['url' => 'quick-list.php', 'label' => 'Browse'],
-];
-?><!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Upload Media - QuickWP</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>
-        :root {
-            --primary: #0073aa;
-            --primary-hover: #006298;
-            --bg: #f5f5f5;
-            --card-bg: #fff;
-            --text: #333;
-            --text-muted: #666;
-            --border: #ddd;
-            --success: #46b450;
-            --error: #dc3232;
-            --radius: 8px;
-        }
-        * { box-sizing: border-box; }
-        body { 
-            font-family: system-ui, -apple-system, sans-serif; 
-            margin: 0; 
-            padding: 20px; 
-            background: var(--bg); 
-        }
-        .container { 
-            max-width: 800px; 
-            margin: 0 auto; 
-            background: var(--card-bg); 
-            padding: 20px 24px; 
-            border-radius: var(--radius); 
-            box-shadow: 0 2px 6px rgba(0,0,0,0.08); 
-        }
-        h1 { font-size: 1.4rem; margin: 0 0 16px; }
-        .nav { 
-            display: flex; 
-            flex-wrap: wrap; 
-            gap: 6px; 
-            margin-bottom: 16px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--border);
-        }
-        .nav a { 
-            padding: 6px 12px; 
-            border-radius: 4px; 
-            text-decoration: none; 
-            color: var(--primary); 
-            background: #e5f2fa; 
-            font-size: 0.9rem; 
-        }
-        .nav a:hover { background: #d0e7f6; }
-        .nav a.active { background: var(--primary); color: #fff; }
-        
-        label { display: block; margin: 14px 0 4px; font-weight: 600; }
-        input[type="text"], input[type="number"], input[type="file"], textarea, select { 
-            width: 100%; 
-            padding: 10px 12px; 
-            border-radius: 4px; 
-            border: 1px solid var(--border); 
-            font-size: 0.95rem; 
-        }
-        input[type="file"] { padding: 8px; }
-        textarea { min-height: 80px; resize: vertical; font-family: inherit; }
-        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
-        
-        button { 
-            margin-top: 20px; 
-            padding: 12px 24px; 
-            background: var(--primary); 
-            color: #fff; 
-            border: none; 
-            border-radius: var(--radius); 
-            font-size: 1rem; 
-            font-weight: 600; 
-            cursor: pointer; 
-        }
-        button:hover { background: var(--primary-hover); }
-        
-        .message { 
-            padding: 12px 16px; 
-            border-radius: 4px; 
-            margin-bottom: 16px; 
-        }
-        .message.success { background: #d4edda; color: #155724; }
-        .message.error { background: #f8d7da; color: #721c24; }
-        .message a { color: inherit; }
-        
-        .hint { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
-        
-        .file-upload {
-            border: 2px dashed var(--border);
-            border-radius: var(--radius);
-            padding: 20px;
-            text-align: center;
-            margin-bottom: 16px;
-        }
-    </style>
-</head>
-<body>
-<div class="container">
-    <nav class="nav">
-        <?php foreach ($navLinks as $link): ?>
-            <a href="<?= $link['url'] . $siteSuffix ?>" class="<?= !empty($link['active']) ? 'active' : '' ?>">
-                <?= htmlspecialchars($link['label']) ?>
-            </a>
-        <?php endforeach; ?>
-    </nav>
-
-    <h1>Upload Media</h1>
+$pageTitle = 'Upload Media';
+$heading = 'Upload Media';
+$activeNav = 'media';
+$extraHead = '<style>textarea { min-height: 80px; }</style>';
+require __DIR__ . '/partials/header.php';
+?>
 
     <?php if ($message): ?>
         <div class="message success"><?= $message ?></div>

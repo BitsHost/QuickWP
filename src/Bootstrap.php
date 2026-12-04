@@ -7,11 +7,14 @@ use QuickWP\Config\ConfigLoader;
 use QuickWP\Config\SiteConfig;
 use QuickWP\Http\AccessControl;
 use QuickWP\Http\RestClient;
+use QuickWP\Http\RestClientInterface;
 use QuickWP\Service\PostService;
 use QuickWP\Service\PageService;
 use QuickWP\Service\CptService;
 use QuickWP\Service\MediaService;
+use QuickWP\Service\MenuService;
 use QuickWP\Service\TaxonomyService;
+use QuickWP\Service\TemplateService;
 
 /**
  * Main factory/bootstrap for wiring QuickWP components.
@@ -46,6 +49,9 @@ class Bootstrap
 
     /**
      * Create a SiteConfig from arrays.
+     *
+     * @param array<string, mixed> $base
+     * @param array<string, mixed> $siteOverrides
      */
     public static function createSiteConfig(array $base, array $siteOverrides = []): SiteConfig
     {
@@ -91,7 +97,7 @@ class Bootstrap
     /**
      * Create PostService with dependencies.
      */
-    public static function createPostService(SiteConfig $config, ?RestClient $client = null): PostService
+    public static function createPostService(SiteConfig $config, ?RestClientInterface $client = null): PostService
     {
         return new PostService($config, $client ?? self::getRestClient());
     }
@@ -99,7 +105,7 @@ class Bootstrap
     /**
      * Create PageService with dependencies.
      */
-    public static function createPageService(SiteConfig $config, ?RestClient $client = null): PageService
+    public static function createPageService(SiteConfig $config, ?RestClientInterface $client = null): PageService
     {
         return new PageService($config, $client ?? self::getRestClient());
     }
@@ -107,7 +113,7 @@ class Bootstrap
     /**
      * Create CptService with dependencies.
      */
-    public static function createCptService(SiteConfig $config, ?RestClient $client = null): CptService
+    public static function createCptService(SiteConfig $config, ?RestClientInterface $client = null): CptService
     {
         return new CptService($config, $client ?? self::getRestClient());
     }
@@ -115,7 +121,7 @@ class Bootstrap
     /**
      * Create MediaService with dependencies.
      */
-    public static function createMediaService(SiteConfig $config, ?RestClient $client = null): MediaService
+    public static function createMediaService(SiteConfig $config, ?RestClientInterface $client = null): MediaService
     {
         return new MediaService($config, $client ?? self::getRestClient());
     }
@@ -123,9 +129,25 @@ class Bootstrap
     /**
      * Create TaxonomyService with dependencies.
      */
-    public static function createTaxonomyService(SiteConfig $config, ?RestClient $client = null): TaxonomyService
+    public static function createTaxonomyService(SiteConfig $config, ?RestClientInterface $client = null): TaxonomyService
     {
         return new TaxonomyService($config, $client ?? self::getRestClient());
+    }
+
+    /**
+     * Create MenuService with dependencies.
+     */
+    public static function createMenuService(SiteConfig $config, ?RestClientInterface $client = null): MenuService
+    {
+        return new MenuService($config, $client ?? self::getRestClient());
+    }
+
+    /**
+     * Create TemplateService with dependencies.
+     */
+    public static function createTemplateService(SiteConfig $config, ?RestClientInterface $client = null): TemplateService
+    {
+        return new TemplateService($config, $client ?? self::getRestClient());
     }
 
     /**

@@ -4,7 +4,7 @@ This guide walks you through setting up QuickWP from scratch.
 
 ## Prerequisites
 
-- **PHP 8.0+** with `ext-curl` and `ext-json`
+- **PHP 8.3+** with `ext-curl` and `ext-json`
 - **Composer** for dependency management
 - **WordPress site** with REST API enabled (WordPress 4.7+)
 - **Application Password** (WordPress 5.6+) or Basic Auth plugin

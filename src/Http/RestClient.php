@@ -6,10 +6,12 @@ namespace QuickWP\Http;
  * Minimal REST client abstraction around cURL.
  * Consolidates all HTTP communication for WordPress REST API.
  */
-class RestClient
+class RestClient implements RestClientInterface
 {
     private int $timeout = 30;
     private int $connectTimeout = 10;
+    private int $maxRetries = 0;
+    private int $baseDelayMs = 200;
 
     /**
      * Set request timeout.
@@ -30,6 +32,78 @@ class RestClient
     }
 
     /**
+     * Configure automatic retries with exponential backoff for transient errors (429, 502, 503, 504, network).
+     */
+    public function setMaxRetries(int $maxRetries, int $baseDelayMs = 200): self
+    {
+        $this->maxRetries = max(0, $maxRetries);
+        $this->baseDelayMs = max(0, $baseDelayMs);
+        return $this;
+    }
+
+    /**
+     * Determine if a response qualifies for an automatic retry.
+     *
+     * @param array<string, mixed> $response
+     */
+    public function isRetryableResponse(array $response): bool
+    {
+        if (!empty($response['ok'])) {
+            return false;
+        }
+
+        $httpCode = (int) ($response['http_code'] ?? 0);
+        if (in_array($httpCode, [429, 502, 503, 504], true)) {
+            return true;
+        }
+
+        // Transient cURL transport failure (http_code === 0 with curl_error)
+        return $httpCode === 0 && !empty($response['curl_error']);
+    }
+
+    /**
+     * Calculate retry delay in milliseconds (honoring numeric Retry-After header when present).
+     *
+     * @param array<string, mixed> $response
+     */
+    protected function calculateRetryDelayMs(int $attempt, array $response): int
+    {
+        $headers = $response['headers'] ?? [];
+        if (is_array($headers) && isset($headers['retry-after']) && is_numeric($headers['retry-after'])) {
+            $retryAfterMs = (int) $headers['retry-after'] * 1000;
+            return min(max(0, $retryAfterMs), 10000);
+        }
+
+        return min($this->baseDelayMs * (1 << $attempt), 10000);
+    }
+
+    /**
+     * Execute a request callable with configured retries and exponential backoff.
+     *
+     * @param callable(): array<string, mixed> $requestFn
+     * @return array<string, mixed>
+     */
+    protected function executeWithRetry(callable $requestFn): array
+    {
+        $attempt = 0;
+
+        while (true) {
+            $response = $requestFn();
+
+            if ($attempt >= $this->maxRetries || !$this->isRetryableResponse($response)) {
+                return $response;
+            }
+
+            $delayMs = $this->calculateRetryDelayMs($attempt, $response);
+            if ($delayMs > 0) {
+                usleep($delayMs * 1000);
+            }
+
+            $attempt++;
+        }
+    }
+
+    /**
      * Build Basic Auth header value.
      */
     private function buildAuthHeader(string $username, string $appPassword): string
@@ -39,8 +113,11 @@ class RestClient
 
     /**
      * Normalize cURL response into a standard array.
+     *
+     * @param array<string, string> $headers
+     * @return array<string, mixed>
      */
-    private function buildResponse($ch, string $responseBody, array $headers = []): array
+    private function buildResponse(\CurlHandle $ch, string $responseBody, array $headers = []): array
     {
         $curlErrNo = curl_errno($ch);
         $curlErr = $curlErrNo ? curl_error($ch) : null;
@@ -62,6 +139,8 @@ class RestClient
 
     /**
      * Parse response headers into associative array.
+     *
+     * @return array<string, string>
      */
     private function parseHeaders(string $headerString): array
     {
@@ -80,31 +159,32 @@ class RestClient
      */
     public function get(string $url, string $username, string $appPassword, bool $verifySsl = true): array
     {
-        $ch = curl_init($url);
+        return $this->executeWithRetry(function () use ($url, $username, $appPassword, $verifySsl): array {
+            $ch = curl_init($url);
+            $responseHeaders = '';
 
-        $responseHeaders = '';
-        
-        curl_setopt_array($ch, [
-            CURLOPT_HTTPGET => true,
-            CURLOPT_HTTPHEADER => [
-                'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
-                'Accept: application/json',
-            ],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $this->timeout,
-            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
-            CURLOPT_SSL_VERIFYPEER => $verifySsl,
-            CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
-            CURLOPT_HEADERFUNCTION => function($ch, $header) use (&$responseHeaders) {
-                $responseHeaders .= $header;
-                return strlen($header);
-            },
-        ]);
+            curl_setopt_array($ch, [
+                CURLOPT_HTTPGET => true,
+                CURLOPT_HTTPHEADER => [
+                    'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
+                    'Accept: application/json',
+                ],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $this->timeout,
+                CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
+                CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
+                CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$responseHeaders) {
+                    $responseHeaders .= $header;
+                    return strlen($header);
+                },
+            ]);
 
-        $responseBody = curl_exec($ch);
-        $headers = $this->parseHeaders($responseHeaders);
+            $responseBody = curl_exec($ch);
+            $headers = $this->parseHeaders($responseHeaders);
 
-        return $this->buildResponse($ch, (string) $responseBody, $headers);
+            return $this->buildResponse($ch, (string) $responseBody, $headers);
+        });
     }
 
     /**
@@ -112,27 +192,34 @@ class RestClient
      */
     public function postJson(string $url, array $payload, string $username, string $appPassword, bool $verifySsl = true): array
     {
-        $ch = curl_init($url);
+        return $this->executeWithRetry(function () use ($url, $payload, $username, $appPassword, $verifySsl): array {
+            $ch = curl_init($url);
+            $responseHeaders = '';
+            $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => [
+                    'Content-Type: application/json; charset=utf-8',
+                    'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
+                ],
+                CURLOPT_POSTFIELDS => $jsonPayload,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $this->timeout,
+                CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
+                CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
+                CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$responseHeaders) {
+                    $responseHeaders .= $header;
+                    return strlen($header);
+                },
+            ]);
 
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json; charset=utf-8',
-                'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
-            ],
-            CURLOPT_POSTFIELDS => $jsonPayload,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $this->timeout,
-            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
-            CURLOPT_SSL_VERIFYPEER => $verifySsl,
-            CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
-        ]);
+            $responseBody = curl_exec($ch);
+            $headers = $this->parseHeaders($responseHeaders);
 
-        $responseBody = curl_exec($ch);
-
-        return $this->buildResponse($ch, (string) $responseBody);
+            return $this->buildResponse($ch, (string) $responseBody, $headers);
+        });
     }
 
     /**
@@ -140,27 +227,34 @@ class RestClient
      */
     public function putJson(string $url, array $payload, string $username, string $appPassword, bool $verifySsl = true, string $method = 'POST'): array
     {
-        $ch = curl_init($url);
+        return $this->executeWithRetry(function () use ($url, $payload, $username, $appPassword, $verifySsl, $method): array {
+            $ch = curl_init($url);
+            $responseHeaders = '';
+            $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            curl_setopt_array($ch, [
+                CURLOPT_CUSTOMREQUEST => $method,
+                CURLOPT_HTTPHEADER => [
+                    'Content-Type: application/json; charset=utf-8',
+                    'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
+                ],
+                CURLOPT_POSTFIELDS => $jsonPayload,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $this->timeout,
+                CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
+                CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
+                CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$responseHeaders) {
+                    $responseHeaders .= $header;
+                    return strlen($header);
+                },
+            ]);
 
-        curl_setopt_array($ch, [
-            CURLOPT_CUSTOMREQUEST => $method,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json; charset=utf-8',
-                'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
-            ],
-            CURLOPT_POSTFIELDS => $jsonPayload,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $this->timeout,
-            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
-            CURLOPT_SSL_VERIFYPEER => $verifySsl,
-            CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
-        ]);
+            $responseBody = curl_exec($ch);
+            $headers = $this->parseHeaders($responseHeaders);
 
-        $responseBody = curl_exec($ch);
-
-        return $this->buildResponse($ch, (string) $responseBody);
+            return $this->buildResponse($ch, (string) $responseBody, $headers);
+        });
     }
 
     /**
@@ -168,24 +262,32 @@ class RestClient
      */
     public function options(string $url, string $username, string $appPassword, bool $verifySsl = true): array
     {
-        $ch = curl_init($url);
+        return $this->executeWithRetry(function () use ($url, $username, $appPassword, $verifySsl): array {
+            $ch = curl_init($url);
+            $responseHeaders = '';
 
-        curl_setopt_array($ch, [
-            CURLOPT_CUSTOMREQUEST => 'OPTIONS',
-            CURLOPT_HTTPHEADER => [
-                'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
-                'Accept: application/json',
-            ],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $this->timeout,
-            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
-            CURLOPT_SSL_VERIFYPEER => $verifySsl,
-            CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
-        ]);
+            curl_setopt_array($ch, [
+                CURLOPT_CUSTOMREQUEST => 'OPTIONS',
+                CURLOPT_HTTPHEADER => [
+                    'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
+                    'Accept: application/json',
+                ],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $this->timeout,
+                CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
+                CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
+                CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$responseHeaders) {
+                    $responseHeaders .= $header;
+                    return strlen($header);
+                },
+            ]);
 
-        $responseBody = curl_exec($ch);
+            $responseBody = curl_exec($ch);
+            $headers = $this->parseHeaders($responseHeaders);
 
-        return $this->buildResponse($ch, (string) $responseBody);
+            return $this->buildResponse($ch, (string) $responseBody, $headers);
+        });
     }
 
     /**
@@ -193,25 +295,32 @@ class RestClient
      */
     public function delete(string $url, string $username, string $appPassword, bool $verifySsl = true, bool $force = false): array
     {
-        $deleteUrl = $force ? $url . (strpos($url, '?') === false ? '?' : '&') . 'force=true' : $url;
+        return $this->executeWithRetry(function () use ($url, $username, $appPassword, $verifySsl, $force): array {
+            $deleteUrl = $force ? $url . (strpos($url, '?') === false ? '?' : '&') . 'force=true' : $url;
+            $ch = curl_init($deleteUrl);
+            $responseHeaders = '';
 
-        $ch = curl_init($deleteUrl);
+            curl_setopt_array($ch, [
+                CURLOPT_CUSTOMREQUEST => 'DELETE',
+                CURLOPT_HTTPHEADER => [
+                    'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
+                ],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $this->timeout,
+                CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
+                CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
+                CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$responseHeaders) {
+                    $responseHeaders .= $header;
+                    return strlen($header);
+                },
+            ]);
 
-        curl_setopt_array($ch, [
-            CURLOPT_CUSTOMREQUEST => 'DELETE',
-            CURLOPT_HTTPHEADER => [
-                'Authorization: ' . $this->buildAuthHeader($username, $appPassword),
-            ],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $this->timeout,
-            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
-            CURLOPT_SSL_VERIFYPEER => $verifySsl,
-            CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
-        ]);
+            $responseBody = curl_exec($ch);
+            $headers = $this->parseHeaders($responseHeaders);
 
-        $responseBody = curl_exec($ch);
-
-        return $this->buildResponse($ch, (string) $responseBody);
+            return $this->buildResponse($ch, (string) $responseBody, $headers);
+        });
     }
 
     /**
@@ -291,6 +400,9 @@ class RestClient
 
     /**
      * Internal multipart file upload execution.
+     *
+     * @param array<string, mixed> $additionalFields
+     * @return array<string, mixed>
      */
     private function sendFileUpload(
         string $url,

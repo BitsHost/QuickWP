@@ -45,39 +45,3 @@ $existingQuery = !empty($existingParams) ? '&' . http_build_query($existingParam
         <noscript><button type="submit" class="btn-small">Switch</button></noscript>
     </form>
 </div>
-<style>
-.site-switcher {
-    background: #f0f7fc;
-    border: 1px solid #c3ddf0;
-    border-radius: 6px;
-    padding: 8px 12px;
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.site-switcher form {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.site-switcher label {
-    margin: 0;
-    font-weight: 600;
-    font-size: 0.9rem;
-    color: #0073aa;
-}
-.site-switcher select {
-    padding: 6px 10px;
-    border: 1px solid #c3ddf0;
-    border-radius: 4px;
-    font-size: 0.9rem;
-    background: #fff;
-    min-width: 150px;
-}
-.site-switcher .btn-small {
-    padding: 6px 12px;
-    font-size: 0.85rem;
-    margin: 0;
-}
-</style>

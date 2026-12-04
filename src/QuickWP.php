@@ -6,6 +6,7 @@ use QuickWP\Config\ConfigLoader;
 use QuickWP\Config\SiteConfig;
 use QuickWP\Http\AccessControl;
 use QuickWP\Http\RestClient;
+use QuickWP\Http\RestClientInterface;
 use QuickWP\Service\PostService;
 use QuickWP\Service\PageService;
 use QuickWP\Service\CptService;
@@ -26,7 +27,7 @@ use QuickWP\Service\TemplateService;
 class QuickWP
 {
     private SiteConfig $config;
-    private RestClient $client;
+    private RestClientInterface $client;
 
     private ?PostService $postService = null;
     private ?PageService $pageService = null;
@@ -36,7 +37,7 @@ class QuickWP
     private ?MenuService $menuService = null;
     private ?TemplateService $templateService = null;
 
-    public function __construct(SiteConfig $config, ?RestClient $client = null)
+    public function __construct(SiteConfig $config, ?RestClientInterface $client = null)
     {
         $this->config = $config;
         $this->client = $client ?? new RestClient();
@@ -70,6 +71,8 @@ class QuickWP
 
     /**
      * Create instance with explicit config array.
+     *
+     * @param array<string, mixed> $config
      */
     public static function withConfig(array $config): self
     {
@@ -87,7 +90,7 @@ class QuickWP
     /**
      * Get the REST client.
      */
-    public function getClient(): RestClient
+    public function getClient(): RestClientInterface
     {
         return $this->client;
     }
@@ -171,6 +174,9 @@ class QuickWP
 
     /**
      * Shortcut: Create a post.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     public function createPost(array $data): array
     {
@@ -179,6 +185,9 @@ class QuickWP
 
     /**
      * Shortcut: Create a page.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     public function createPage(array $data): array
     {
@@ -187,6 +196,9 @@ class QuickWP
 
     /**
      * Shortcut: Create a CPT item.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     public function createCptItem(string $slug, array $data): array
     {
@@ -195,6 +207,10 @@ class QuickWP
 
     /**
      * Shortcut: Upload media.
+     *
+     * @param array<string, mixed> $fileInfo
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     public function uploadMedia(array $fileInfo, array $data = []): array
     {
@@ -203,6 +219,9 @@ class QuickWP
 
     /**
      * Shortcut: Create a category.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     public function createCategory(array $data): array
     {
@@ -211,6 +230,9 @@ class QuickWP
 
     /**
      * Shortcut: Create a tag.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     public function createTag(array $data): array
     {
@@ -219,6 +241,8 @@ class QuickWP
 
     /**
      * Check if the last operation was successful.
+     *
+     * @param array<string, mixed> $result
      */
     public static function isSuccess(array $result): bool
     {
@@ -227,6 +251,8 @@ class QuickWP
 
     /**
      * Get error message from a failed result.
+     *
+     * @param array<string, mixed> $result
      */
     public static function getError(array $result): string
     {
@@ -249,6 +275,8 @@ class QuickWP
 
     /**
      * Get item ID from a successful result.
+     *
+     * @param array<string, mixed> $result
      */
     public static function getId(array $result): ?int
     {
@@ -257,6 +285,8 @@ class QuickWP
 
     /**
      * Get item link from a successful result.
+     *
+     * @param array<string, mixed> $result
      */
     public static function getLink(array $result): ?string
     {

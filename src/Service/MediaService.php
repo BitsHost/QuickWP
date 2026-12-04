@@ -2,58 +2,46 @@
 
 namespace QuickWP\Service;
 
-use QuickWP\Config\SiteConfig;
-use QuickWP\Http\RestClient;
-
 /**
  * Service for uploading media and managing featured images via WordPress REST API.
  */
-class MediaService
+class MediaService extends AbstractService
 {
-    private SiteConfig $config;
-    private RestClient $client;
-
-    public function __construct(SiteConfig $config, RestClient $client)
+    /**
+     * Resolve media endpoint (explicit or derived from posts endpoint).
+     */
+    private function resolveMediaEndpoint(): string
     {
-        $this->config = $config;
-        $this->client = $client;
+        $endpoint = $this->config->getMediaEndpoint();
+        if ($endpoint === '') {
+            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
+        }
+        return $endpoint;
     }
 
     /**
-     * Upload a media file.
+     * Upload a media file from PHP $_FILES array.
      *
-     * @param array $fileInfo PHP $_FILES array item (name, tmp_name, type, etc.)
-     * @param array $data Additional media data (title, alt_text, caption, description, post)
-     * @param string|null $username Override username (optional)
-     * @param string|null $appPassword Override app password (optional)
-     * @return array Response with 'ok', 'http_code', 'json', etc.
+     * @param array<string, mixed> $fileInfo PHP $_FILES array item (name, tmp_name, type, etc.)
+     * @param array<string, mixed> $data Additional media data (title, alt_text, caption, description, post)
+     * @return array<string, mixed> Response with 'ok', 'http_code', 'json', etc.
      */
     public function upload(array $fileInfo, array $data = [], ?string $username = null, ?string $appPassword = null): array
     {
-        $endpoint = $this->config->getMediaEndpoint();
-        
-        if ($endpoint === '') {
-            // Try to derive from posts endpoint
-            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
-        }
-
+        $endpoint = $this->resolveMediaEndpoint();
         if ($endpoint === '') {
             return $this->errorResponse('Media endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
-
-        if ($user === '' || $pass === '') {
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
+        if (!$this->hasCredentials($user, $pass)) {
             return $this->errorResponse('WordPress credentials not configured.');
         }
-
-        $fields = $this->buildMediaFields($data);
 
         return $this->client->uploadFile(
             $endpoint,
             $fileInfo,
-            $fields,
+            $this->buildMediaFields($data),
             $user,
             $pass,
             $this->config->verifySsl()
@@ -63,13 +51,8 @@ class MediaService
     /**
      * Upload a local file from disk (programmatic / CLI usage).
      *
-     * @param string $filePath Absolute or relative path to a readable local file
-     * @param array $data Additional media data (title, alt_text, caption, description, post)
-     * @param string|null $username Override username (optional)
-     * @param string|null $appPassword Override app password (optional)
-     * @param string|null $filename Override filename sent to WordPress (optional)
-     * @param string|null $mimeType Override MIME type (optional)
-     * @return array Response with 'ok', 'http_code', 'json', etc.
+     * @param array<string, mixed> $data Additional media data (title, alt_text, caption, description, post)
+     * @return array<string, mixed> Response with 'ok', 'http_code', 'json', etc.
      */
     public function uploadFromPath(
         string $filePath,
@@ -79,29 +62,20 @@ class MediaService
         ?string $filename = null,
         ?string $mimeType = null
     ): array {
-        $endpoint = $this->config->getMediaEndpoint();
-
-        if ($endpoint === '') {
-            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
-        }
-
+        $endpoint = $this->resolveMediaEndpoint();
         if ($endpoint === '') {
             return $this->errorResponse('Media endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
-
-        if ($user === '' || $pass === '') {
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
+        if (!$this->hasCredentials($user, $pass)) {
             return $this->errorResponse('WordPress credentials not configured.');
         }
-
-        $fields = $this->buildMediaFields($data);
 
         return $this->client->uploadLocalFile(
             $endpoint,
             $filePath,
-            $fields,
+            $this->buildMediaFields($data),
             $user,
             $pass,
             $this->config->verifySsl(),
@@ -113,11 +87,7 @@ class MediaService
     /**
      * Set featured image for a post.
      *
-     * @param int $postId Post ID
-     * @param int $mediaId Media ID
-     * @param string|null $username Override username (optional)
-     * @param string|null $appPassword Override app password (optional)
-     * @return array Response
+     * @return array<string, mixed>
      */
     public function setFeaturedImage(int $postId, int $mediaId, ?string $username = null, ?string $appPassword = null): array
     {
@@ -126,22 +96,17 @@ class MediaService
         }
 
         $endpoint = $this->config->getPostsEndpoint();
-        
         if ($endpoint === '') {
             return $this->errorResponse('Posts endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
-
-        if ($user === '' || $pass === '') {
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
+        if (!$this->hasCredentials($user, $pass)) {
             return $this->errorResponse('WordPress credentials not configured.');
         }
 
-        $url = rtrim($endpoint, '/') . '/' . $postId;
-
         return $this->client->postJson(
-            $url,
+            $this->appendId($endpoint, $postId),
             ['featured_media' => $mediaId],
             $user,
             $pass,
@@ -151,79 +116,85 @@ class MediaService
 
     /**
      * Get a single media item by ID.
+     *
+     * @return array<string, mixed>
      */
     public function get(int $mediaId, ?string $username = null, ?string $appPassword = null): array
     {
-        $endpoint = $this->config->getMediaEndpoint();
-        
-        if ($endpoint === '') {
-            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
-        }
-
+        $endpoint = $this->resolveMediaEndpoint();
         if ($endpoint === '') {
             return $this->errorResponse('Media endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
 
-        $url = rtrim($endpoint, '/') . '/' . $mediaId;
-
-        return $this->client->get($url, $user, $pass, $this->config->verifySsl());
+        return $this->client->get(
+            $this->appendId($endpoint, $mediaId),
+            $user,
+            $pass,
+            $this->config->verifySsl()
+        );
     }
 
     /**
      * List media items with optional filters.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
      */
     public function list(array $params = [], ?string $username = null, ?string $appPassword = null): array
     {
-        $endpoint = $this->config->getMediaEndpoint();
-        
-        if ($endpoint === '') {
-            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
-        }
-
+        $endpoint = $this->resolveMediaEndpoint();
         if ($endpoint === '') {
             return $this->errorResponse('Media endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
 
-        $url = $endpoint;
-        if (!empty($params)) {
-            $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query($params);
+        return $this->client->get(
+            $this->appendQuery($endpoint, $params),
+            $user,
+            $pass,
+            $this->config->verifySsl()
+        );
+    }
+
+    /**
+     * Fetch all media items across all pages automatically.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    public function listAll(array $params = [], ?string $username = null, ?string $appPassword = null, int $maxPages = 100): array
+    {
+        $endpoint = $this->resolveMediaEndpoint();
+        if ($endpoint === '') {
+            return $this->errorResponse('Media endpoint not configured.');
         }
 
-        return $this->client->get($url, $user, $pass, $this->config->verifySsl());
+        return $this->fetchAllPages($endpoint, $params, $username, $appPassword, $maxPages);
     }
 
     /**
      * Update media item metadata.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     public function update(int $mediaId, array $data, ?string $username = null, ?string $appPassword = null): array
     {
-        $endpoint = $this->config->getMediaEndpoint();
-        
-        if ($endpoint === '') {
-            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
-        }
-
+        $endpoint = $this->resolveMediaEndpoint();
         if ($endpoint === '') {
             return $this->errorResponse('Media endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
-
-        if ($user === '' || $pass === '') {
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
+        if (!$this->hasCredentials($user, $pass)) {
             return $this->errorResponse('WordPress credentials not configured.');
         }
 
-        $url = rtrim($endpoint, '/') . '/' . $mediaId;
-
         return $this->client->postJson(
-            $url,
+            $this->appendId($endpoint, $mediaId),
             $this->buildMediaFields($data, true),
             $user,
             $pass,
@@ -233,35 +204,36 @@ class MediaService
 
     /**
      * Delete a media item.
+     *
+     * @return array<string, mixed>
      */
     public function delete(int $mediaId, bool $force = true, ?string $username = null, ?string $appPassword = null): array
     {
-        $endpoint = $this->config->getMediaEndpoint();
-        
-        if ($endpoint === '') {
-            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
-        }
-
+        $endpoint = $this->resolveMediaEndpoint();
         if ($endpoint === '') {
             return $this->errorResponse('Media endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
 
-        $url = rtrim($endpoint, '/') . '/' . $mediaId;
-
-        return $this->client->delete($url, $user, $pass, $this->config->verifySsl(), $force);
+        return $this->client->delete(
+            $this->appendId($endpoint, $mediaId),
+            $user,
+            $pass,
+            $this->config->verifySsl(),
+            $force
+        );
     }
 
     /**
      * Build media fields array from input data.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     private function buildMediaFields(array $data, bool $isUpdate = false): array
     {
         $fields = [];
-
-        // Standard media fields
         $mediaFields = ['title', 'alt_text', 'caption', 'description'];
 
         foreach ($mediaFields as $field) {
@@ -273,7 +245,6 @@ class MediaService
             }
         }
 
-        // Attach to post
         if (array_key_exists('post', $data) && $data['post'] !== null) {
             $postId = (int) $data['post'];
             if ($postId > 0 || $isUpdate) {
@@ -282,20 +253,5 @@ class MediaService
         }
 
         return $fields;
-    }
-
-    /**
-     * Build an error response.
-     */
-    private function errorResponse(string $message): array
-    {
-        return [
-            'ok' => false,
-            'http_code' => 0,
-            'curl_error' => $message,
-            'raw_body' => null,
-            'info' => null,
-            'json' => null,
-        ];
     }
 }

@@ -15,14 +15,7 @@ class CsrfProtection
      */
     public static function startSession(): void
     {
-        if (PHP_SAPI === 'cli' || session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
-            return;
-        }
-
-        session_start([
-            'cookie_httponly' => true,
-            'cookie_samesite' => 'Lax',
-        ]);
+        SessionHelper::start();
     }
 
     /**

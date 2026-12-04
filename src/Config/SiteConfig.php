@@ -163,7 +163,7 @@ class SiteConfig extends Config
 
         // rest_route style: https://example.com/?rest_route=/wp/v2/posts
         if (preg_match('~(rest_route=/wp/v2/)([^&]+)~', $baseEndpoint)) {
-            return preg_replace('~(rest_route=/wp/v2/)([^&]+)~', '$1' . $type, $baseEndpoint);
+            return preg_replace('~(rest_route=/wp/v2/)([^&]+)~', '$1' . $type, $baseEndpoint) ?? $baseEndpoint;
         }
 
         // Fallback: replace trailing "posts" or "pages" with the new type
@@ -217,6 +217,8 @@ class SiteConfig extends Config
 
     /**
      * Get page templates configuration.
+     *
+     * @return array<string, string>
      */
     public function getPageTemplates(): array
     {
@@ -225,6 +227,8 @@ class SiteConfig extends Config
 
     /**
      * Get post templates configuration.
+     *
+     * @return array<string, string>
      */
     public function getPostTemplates(): array
     {

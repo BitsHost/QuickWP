@@ -16,6 +16,8 @@ class ConfigLoader
 
     /**
      * Load the main config file (quick-config.php).
+     *
+     * @return array<string, mixed>
      */
     public function loadBaseConfig(): array
     {
@@ -31,6 +33,8 @@ class ConfigLoader
 
     /**
      * Load all site configurations from quick-sites.php.
+     *
+     * @return array<string, mixed>
      */
     public function loadSitesConfig(): array
     {
@@ -46,7 +50,8 @@ class ConfigLoader
 
     /**
      * Get list of available sites.
-     * @return array<string, array> Site key => site config array
+     *
+     * @return array<string, array<string, mixed>> Site key => site config array
      */
     public function getSites(): array
     {
@@ -76,6 +81,8 @@ class ConfigLoader
 
     /**
      * Get configuration for a specific site (merged with base config).
+     *
+     * @return array<string, mixed>
      */
     public function getSiteConfig(string $siteKey = ''): array
     {
