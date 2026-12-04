@@ -14,6 +14,9 @@ use QuickWP\Service\MediaService;
 use QuickWP\Service\TaxonomyService;
 use QuickWP\Service\MenuService;
 use QuickWP\Service\TemplateService;
+use QuickWP\Service\UserService;
+use QuickWP\Service\CommentService;
+use QuickWP\Service\HealthService;
 
 /**
  * QuickWP - Main entry point and facade for WordPress REST API operations.
@@ -36,6 +39,9 @@ class QuickWP
     private ?TaxonomyService $taxonomyService = null;
     private ?MenuService $menuService = null;
     private ?TemplateService $templateService = null;
+    private ?UserService $userService = null;
+    private ?CommentService $commentService = null;
+    private ?HealthService $healthService = null;
 
     public function __construct(SiteConfig $config, ?RestClientInterface $client = null)
     {
@@ -170,6 +176,39 @@ class QuickWP
             $this->templateService = new TemplateService($this->config, $this->client);
         }
         return $this->templateService;
+    }
+
+    /**
+     * Get UserService for user operations.
+     */
+    public function users(): UserService
+    {
+        if ($this->userService === null) {
+            $this->userService = new UserService($this->config, $this->client);
+        }
+        return $this->userService;
+    }
+
+    /**
+     * Get CommentService for comment moderation and CRUD operations.
+     */
+    public function comments(): CommentService
+    {
+        if ($this->commentService === null) {
+            $this->commentService = new CommentService($this->config, $this->client);
+        }
+        return $this->commentService;
+    }
+
+    /**
+     * Get HealthService for site connectivity and auth diagnostics.
+     */
+    public function health(): HealthService
+    {
+        if ($this->healthService === null) {
+            $this->healthService = new HealthService($this->config, $this->client);
+        }
+        return $this->healthService;
     }
 
     /**

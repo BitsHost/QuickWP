@@ -7,6 +7,12 @@
 
 require_once __DIR__ . '/partials/bootstrap.php';
 
+$healthCheck = null;
+if (isset($_GET['check']) && $_GET['check'] === '1') {
+    $healthCheck = $qwp->health()->check();
+}
+$checkUrl = 'index.php?check=1' . $siteParam;
+
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -154,13 +160,43 @@ require_once __DIR__ . '/partials/bootstrap.php';
             <a class="button" href="quick-post.php<?= $siteSuffix ?>">Create Post</a>
             <a class="button" href="quick-page.php<?= $siteSuffix ?>">Create Page</a>
         </div>
-        <a class="button" href="quick-media.php<?= $siteSuffix ?>">Upload Media</a>
-        <a class="button" href="quick-cpt.php<?= $siteSuffix ?>">Custom Post Type</a>
-        <a class="button" href="quick-taxonomy.php<?= $siteSuffix ?>">Categories / Tags</a>
+        <a class="button" href="quick-media.php<?= $siteSuffix ?>">Media Upload &amp; Library</a>
+        <div class="button-group">
+            <a class="button" href="quick-cpt.php<?= $siteSuffix ?>">Custom Post Type</a>
+            <a class="button" href="quick-taxonomy.php<?= $siteSuffix ?>">Categories / Tags</a>
+        </div>
+        <div class="button-group">
+            <a class="button" href="quick-menus.php<?= $siteSuffix ?>">Manage Menus</a>
+            <a class="button" href="quick-comments.php<?= $siteSuffix ?>">Moderate Comments</a>
+        </div>
         <div class="button-group">
             <a class="button" href="quick-edit.php<?= $siteSuffix ?>">Quick Edit</a>
             <a class="button" href="quick-list.php<?= $siteSuffix ?>">Browse Content</a>
         </div>
+    </div>
+
+    <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center;">
+        <a href="<?= htmlspecialchars($checkUrl, ENT_QUOTES, 'UTF-8') ?>" style="display: inline-block; padding: 8px 14px; border-radius: 6px; background: #e5f2fa; color: var(--primary); text-decoration: none; font-size: 0.9rem; font-weight: 600;">
+            Check Site Connection &amp; Auth
+        </a>
+
+        <?php if ($healthCheck !== null): ?>
+            <div style="margin-top: 12px; padding: 12px 14px; border-radius: 6px; text-align: left; font-size: 0.9rem; background: <?= $healthCheck['ok'] ? '#d4edda' : '#f8d7da' ?>; color: <?= $healthCheck['ok'] ? '#155724' : '#721c24' ?>;">
+                <strong><?= $healthCheck['ok'] ? 'Connected & Authenticated' : 'Connection Check Failed' ?></strong>
+                (<?= (int) $healthCheck['latency_ms'] ?> ms)<br>
+                <?php if (!empty($healthCheck['site'])): ?>
+                    Site: <strong><?= htmlspecialchars($healthCheck['site']['name'] ?: $healthCheck['site']['url'], ENT_QUOTES, 'UTF-8') ?></strong><br>
+                <?php endif; ?>
+                <?php if (!empty($healthCheck['user'])): ?>
+                    User: <strong><?= htmlspecialchars($healthCheck['user']['name'], ENT_QUOTES, 'UTF-8') ?></strong>
+                    <?php if (!empty($healthCheck['user']['roles'])): ?>
+                        (<?= htmlspecialchars(implode(', ', $healthCheck['user']['roles']), ENT_QUOTES, 'UTF-8') ?>)
+                    <?php endif; ?>
+                <?php elseif (!empty($healthCheck['error'])): ?>
+                    Error: <?= htmlspecialchars((string) $healthCheck['error'], ENT_QUOTES, 'UTF-8') ?>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     </div>
 
     <small>Configure in <code>quick-config.php</code> and <code>quick-sites.php</code></small>

@@ -11,8 +11,8 @@ use QuickWP\Http\CsrfProtection;
 $message = null;
 $error = null;
 
-// Handle form submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Handle upload form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'delete_media') {
     if (!CsrfProtection::validate()) {
         $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
     } else {
@@ -72,10 +72,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Upload Media';
-$heading = 'Upload Media';
+$mediaSearch = trim($_GET['media_search'] ?? '');
+$mediaPage = max(1, (int) ($_GET['media_page'] ?? 1));
+
+// Handle delete media action
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_media') {
+    if (!CsrfProtection::validate()) {
+        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+    } else {
+        $delId = (int) ($_POST['media_id'] ?? 0);
+        if ($delId > 0) {
+            $delRes = $qwp->media()->delete($delId, true);
+            if (QuickWP::isSuccess($delRes)) {
+                $message = 'Media #' . $delId . ' deleted permanently.';
+            } else {
+                $error = 'Delete failed: ' . QuickWP::getError($delRes);
+            }
+        }
+    }
+}
+
+// Fetch recent media library items
+$mediaItems = [];
+$mediaParams = ['per_page' => 12, 'page' => $mediaPage, '_fields' => 'id,title,source_url,mime_type,media_details'];
+if ($mediaSearch !== '') {
+    $mediaParams['search'] = $mediaSearch;
+}
+$mediaListResult = $qwp->media()->list($mediaParams);
+if (QuickWP::isSuccess($mediaListResult) && is_array($mediaListResult['json'])) {
+    $mediaItems = $mediaListResult['json'];
+}
+
+$pageTitle = 'Media Upload & Library';
+$heading = 'Media Upload & Library';
 $activeNav = 'media';
-$extraHead = '<style>textarea { min-height: 80px; }</style>';
+$containerClass = 'wide';
+$extraHead = '<style>textarea { min-height: 80px; } .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-top: 14px; } .media-card { border: 1px solid var(--border); border-radius: 6px; padding: 10px; background: #fafafa; font-size: 0.85rem; } .media-thumb { width: 100%; height: 120px; object-fit: cover; border-radius: 4px; background: #eee; margin-bottom: 8px; }</style>';
 require __DIR__ . '/partials/header.php';
 ?>
 
@@ -130,6 +162,59 @@ require __DIR__ . '/partials/header.php';
 
         <button type="submit">Upload Media</button>
     </form>
-</div>
-</body>
-</html>
+
+    <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border);">
+        <h2 style="margin: 0 0 12px; font-size: 1.15rem;">Media Library Browser</h2>
+        <form method="get" class="filters">
+            <?php if ($siteKey !== ''): ?>
+                <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
+            <?php endif; ?>
+            <div class="filter-group">
+                <label for="media_search">Search Media</label>
+                <input type="search" id="media_search" name="media_search" value="<?= htmlspecialchars($mediaSearch, ENT_QUOTES, 'UTF-8') ?>" placeholder="Filter by title or filename...">
+            </div>
+            <button type="submit">Search</button>
+        </form>
+
+        <?php if (empty($mediaItems)): ?>
+            <p class="hint">No media items found.</p>
+        <?php else: ?>
+            <div class="media-grid">
+                <?php foreach ($mediaItems as $m): ?>
+                    <?php
+                    $mid = (int) ($m['id'] ?? 0);
+                    $mTitle = is_array($m['title'] ?? null) ? ($m['title']['rendered'] ?? '#' . $mid) : ($m['title'] ?? '#' . $mid);
+                    $mUrl = (string) ($m['source_url'] ?? '');
+                    $mThumb = (string) ($m['media_details']['sizes']['thumbnail']['source_url'] ?? $mUrl);
+                    $isImage = strpos((string) ($m['mime_type'] ?? ''), 'image/') === 0;
+                    ?>
+                    <div class="media-card">
+                        <?php if ($isImage && $mThumb !== ''): ?>
+                            <img class="media-thumb" src="<?= htmlspecialchars($mThumb, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars((string) $mTitle, ENT_QUOTES, 'UTF-8') ?>">
+                        <?php else: ?>
+                            <div class="media-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--text-muted);">FILE</div>
+                        <?php endif; ?>
+                        <div><strong>ID: <?= $mid ?></strong></div>
+                        <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="<?= htmlspecialchars((string) $mTitle, ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars((string) $mTitle, ENT_QUOTES, 'UTF-8') ?>
+                        </div>
+                        <div style="margin-top: 8px; display: flex; gap: 6px; align-items: center;">
+                            <?php if ($mUrl !== ''): ?>
+                                <a href="<?= htmlspecialchars($mUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" style="font-size: 0.8rem;">View</a>
+                            <?php endif; ?>
+                            <form method="post" style="display: inline; margin-left: auto;" onsubmit="return confirm('Delete media #<?= $mid ?> permanently?');">
+                                <?= CsrfProtection::field() ?>
+                                <input type="hidden" name="action" value="delete_media">
+                                <input type="hidden" name="media_id" value="<?= $mid ?>">
+                                <?php if ($siteKey !== ''): ?>
+                                    <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
+                                <?php endif; ?>
+                                <button type="submit" style="margin: 0; padding: 3px 8px; background: var(--error); font-size: 0.75rem;">Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php require __DIR__ . '/partials/footer.php'; ?>

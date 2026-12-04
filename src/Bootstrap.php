@@ -15,6 +15,9 @@ use QuickWP\Service\MediaService;
 use QuickWP\Service\MenuService;
 use QuickWP\Service\TaxonomyService;
 use QuickWP\Service\TemplateService;
+use QuickWP\Service\UserService;
+use QuickWP\Service\CommentService;
+use QuickWP\Service\HealthService;
 
 /**
  * Main factory/bootstrap for wiring QuickWP components.
@@ -148,6 +151,30 @@ class Bootstrap
     public static function createTemplateService(SiteConfig $config, ?RestClientInterface $client = null): TemplateService
     {
         return new TemplateService($config, $client ?? self::getRestClient());
+    }
+
+    /**
+     * Create UserService with dependencies.
+     */
+    public static function createUserService(SiteConfig $config, ?RestClientInterface $client = null): UserService
+    {
+        return new UserService($config, $client ?? self::getRestClient());
+    }
+
+    /**
+     * Create CommentService with dependencies.
+     */
+    public static function createCommentService(SiteConfig $config, ?RestClientInterface $client = null): CommentService
+    {
+        return new CommentService($config, $client ?? self::getRestClient());
+    }
+
+    /**
+     * Create HealthService with dependencies.
+     */
+    public static function createHealthService(SiteConfig $config, ?RestClientInterface $client = null): HealthService
+    {
+        return new HealthService($config, $client ?? self::getRestClient());
     }
 
     /**

@@ -14,6 +14,8 @@ class SiteConfig extends Config
     public const KEY_MEDIA_ENDPOINT = 'media_endpoint';
     public const KEY_CATEGORIES_ENDPOINT = 'categories_endpoint';
     public const KEY_TAGS_ENDPOINT = 'tags_endpoint';
+    public const KEY_USERS_ENDPOINT = 'users_endpoint';
+    public const KEY_COMMENTS_ENDPOINT = 'comments_endpoint';
     public const KEY_USERNAME = 'wp_username';
     public const KEY_APP_PASSWORD = 'wp_app_password';
     public const KEY_VERIFY_SSL = 'verify_ssl';
@@ -73,6 +75,51 @@ class SiteConfig extends Config
             $endpoint = $this->deriveEndpoint($this->getPostsEndpoint(), 'tags');
         }
         return $endpoint;
+    }
+
+    /**
+     * Get users endpoint URL (or derive from posts endpoint).
+     */
+    public function getUsersEndpoint(): string
+    {
+        $endpoint = $this->get(self::KEY_USERS_ENDPOINT, '');
+        if ($endpoint === '') {
+            $endpoint = $this->deriveEndpoint($this->getPostsEndpoint(), 'users');
+        }
+        return $endpoint;
+    }
+
+    /**
+     * Get comments endpoint URL (or derive from posts endpoint).
+     */
+    public function getCommentsEndpoint(): string
+    {
+        $endpoint = $this->get(self::KEY_COMMENTS_ENDPOINT, '');
+        if ($endpoint === '') {
+            $endpoint = $this->deriveEndpoint($this->getPostsEndpoint(), 'comments');
+        }
+        return $endpoint;
+    }
+
+    /**
+     * Get the WordPress REST API root endpoint (e.g. https://example.com/wp-json).
+     */
+    public function getRestRootEndpoint(): string
+    {
+        $postsEndpoint = $this->getPostsEndpoint();
+        if ($postsEndpoint === '') {
+            return '';
+        }
+
+        if (preg_match('~^(.*?/wp-json)(?:/|$|\?)~', $postsEndpoint, $m)) {
+            return $m[1];
+        }
+
+        if (preg_match('~^(.*?)\?rest_route=/~', $postsEndpoint, $m)) {
+            return $m[1] . '?rest_route=/';
+        }
+
+        return $this->getBaseEndpoint();
     }
 
     /**

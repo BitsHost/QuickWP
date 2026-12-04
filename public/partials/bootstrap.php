@@ -12,6 +12,12 @@ require_once __DIR__ . '/../../vendor/autoload.php';
 use QuickWP\QuickWP;
 use QuickWP\Config\ConfigLoader;
 use QuickWP\Http\AccessControl;
+use QuickWP\Http\CsrfProtection;
+use QuickWP\Http\SessionHelper;
+
+// Start session & initialize CSRF token before any HTML output (headers_sent)
+SessionHelper::start();
+CsrfProtection::getToken();
 
 $baseDir = dirname(__DIR__, 2);
 $loader = new ConfigLoader($baseDir);
