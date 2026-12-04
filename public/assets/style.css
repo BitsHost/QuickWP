@@ -621,3 +621,304 @@ code {
     color: var(--text-muted);
     font-size: 0.75rem;
 }
+
+/* Editorial 2-Column Layout */
+.editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: start;
+}
+@media (max-width: 860px) {
+    .editor-layout {
+        grid-template-columns: 1fr;
+    }
+}
+.editor-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.sidebar-card {
+    background: #fafafa;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+}
+.sidebar-card h3 {
+    margin: 0 0 10px;
+    font-size: 0.95rem;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+.sidebar-card label:first-of-type {
+    margin-top: 6px;
+}
+.checkbox-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.checkbox-inline input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+details.collapsible-card {
+    margin-top: 16px;
+    background: #fafafa;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+}
+details.collapsible-card summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text);
+}
+
+/* Mini HTML Editor & Live Preview */
+.qwp-editor-wrap {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+}
+.qwp-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    background: #f6f7f8;
+    border-bottom: 1px solid var(--border);
+}
+.qwp-toolbar-group,
+.qwp-mode-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.qwp-tool-btn,
+.qwp-mode-btn {
+    margin: 0;
+    padding: 4px 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+}
+.qwp-tool-btn:hover,
+.qwp-mode-btn:hover {
+    background: #e5f2fa;
+    border-color: var(--primary);
+    color: var(--primary);
+}
+.qwp-mode-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+.qwp-editor-body textarea {
+    border: none;
+    border-radius: 0;
+    min-height: 280px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+.qwp-editor-body textarea:focus {
+    box-shadow: none;
+}
+.qwp-editor-body.mode-write .qwp-preview {
+    display: none;
+}
+.qwp-editor-body.mode-preview textarea {
+    display: none;
+}
+.qwp-editor-body.mode-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+.qwp-editor-body.mode-split .qwp-preview {
+    border-left: 1px solid var(--border);
+}
+.qwp-preview {
+    padding: 14px 16px;
+    min-height: 280px;
+    max-height: 460px;
+    overflow: auto;
+    background: #fff;
+    line-height: 1.6;
+}
+.qwp-preview img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+}
+.qwp-preview-empty {
+    color: var(--text-muted);
+    font-style: italic;
+}
+.qwp-editor-status {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    background: #f6f7f8;
+    border-top: 1px solid var(--border);
+}
+
+/* Featured Image Preview & Actions */
+.featured-preview-box {
+    display: none;
+    margin-bottom: 8px;
+}
+.featured-preview-box img {
+    width: 100%;
+    max-height: 160px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+}
+.featured-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+.featured-actions button {
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+}
+.featured-remove-btn {
+    background: var(--error);
+    display: none;
+}
+
+/* Media Picker Modal */
+.qwp-modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.qwp-modal-backdrop.open {
+    display: flex;
+}
+.qwp-modal {
+    background: #fff;
+    border-radius: var(--radius);
+    width: 100%;
+    max-width: 780px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+.qwp-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+}
+.qwp-modal-close {
+    margin: 0;
+    padding: 2px 10px;
+    background: transparent;
+    color: var(--text);
+    font-size: 1.4rem;
+    line-height: 1;
+}
+.qwp-modal-close:hover {
+    background: #eee;
+}
+.qwp-modal-search {
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: #fafafa;
+}
+.qwp-modal-search button {
+    margin: 0;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+}
+.qwp-modal-grid {
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 10px;
+    overflow-y: auto;
+    flex: 1;
+}
+.qwp-modal-item {
+    margin: 0;
+    padding: 6px;
+    background: #fafafa;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    font-weight: 500;
+}
+.qwp-modal-item:hover {
+    border-color: var(--primary);
+    background: #e5f2fa;
+}
+.qwp-modal-item img,
+.qwp-modal-file {
+    width: 100%;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #eee;
+    margin-bottom: 6px;
+}
+.qwp-modal-file {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+.qwp-modal-item-title {
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.qwp-modal-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--text-muted);
+    padding: 24px;
+}
+.qwp-modal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    background: #fafafa;
+}
+.qwp-modal-footer button {
+    margin: 0;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+}
