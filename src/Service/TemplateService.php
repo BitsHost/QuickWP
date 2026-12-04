@@ -2,125 +2,108 @@
 
 namespace QuickWP\Service;
 
-use QuickWP\Config\SiteConfig;
-use QuickWP\Http\RestClient;
-
 /**
  * Service for fetching available WordPress templates via REST API.
  */
-class TemplateService
+class TemplateService extends AbstractService
 {
-    private SiteConfig $config;
-    private RestClient $client;
-    
+    /** @var array<string, array<int|string, string>> */
     private static array $cache = [];
-
-    public function __construct(SiteConfig $config, RestClient $client)
-    {
-        $this->config = $config;
-        $this->client = $client;
-    }
 
     /**
      * Get available page templates from WordPress.
-     * Fetches from the REST API schema.
-     * 
-     * @return array ['template-file.php' => 'Template Name', ...]
+     * Fetches from the REST API schema and merges configured templates.
+     *
+     * @return array<int|string, string> ['template-file.php' => 'Template Name', ...]
      */
     public function getPageTemplates(): array
     {
         $cacheKey = 'page_templates_' . md5($this->config->getPagesEndpoint());
-        
+
         if (isset(self::$cache[$cacheKey])) {
             return self::$cache[$cacheKey];
         }
 
         $templates = $this->fetchTemplatesFromSchema($this->config->getPagesEndpoint());
-        
-        // Merge with config templates (config takes precedence for labels)
+
         $configTemplates = $this->config->getPageTemplates();
         if (!empty($configTemplates)) {
             foreach ($configTemplates as $file => $name) {
                 if ($file !== '' && $file !== '__custom__') {
-                    $templates[$file] = $name;
+                    $templates[(string) $file] = (string) $name;
                 }
             }
         }
-        
-        // Ensure default option exists
+
         if (!isset($templates[''])) {
             $templates = ['' => '— Default Template —'] + $templates;
         }
-        
+
         self::$cache[$cacheKey] = $templates;
         return $templates;
     }
 
     /**
      * Get available post templates from WordPress.
-     * 
-     * @return array ['template-file.php' => 'Template Name', ...]
+     *
+     * @return array<int|string, string> ['template-file.php' => 'Template Name', ...]
      */
     public function getPostTemplates(): array
     {
         $cacheKey = 'post_templates_' . md5($this->config->getPostsEndpoint());
-        
+
         if (isset(self::$cache[$cacheKey])) {
             return self::$cache[$cacheKey];
         }
 
         $templates = $this->fetchTemplatesFromSchema($this->config->getPostsEndpoint());
-        
-        // Merge with config templates
+
         $configTemplates = $this->config->getPostTemplates();
         if (!empty($configTemplates)) {
             foreach ($configTemplates as $file => $name) {
                 if ($file !== '' && $file !== '__custom__') {
-                    $templates[$file] = $name;
+                    $templates[(string) $file] = (string) $name;
                 }
             }
         }
-        
-        // Ensure default option exists
+
         if (!isset($templates[''])) {
             $templates = ['' => '— Default Template —'] + $templates;
         }
-        
+
         self::$cache[$cacheKey] = $templates;
         return $templates;
     }
 
     /**
      * Fetch templates from the REST API schema (OPTIONS request).
+     *
+     * @return array<string, string>
      */
     private function fetchTemplatesFromSchema(string $endpoint): array
     {
         $templates = [];
-        
+
         if ($endpoint === '') {
             return $templates;
         }
 
-        $user = $this->config->getUsername();
-        $pass = $this->config->getAppPassword();
+        [$user, $pass] = $this->resolveCredentials();
 
-        // Make OPTIONS request to get schema with template enum
         $result = $this->client->options($endpoint, $user, $pass, $this->config->verifySsl());
-        
-        if (!$result['ok'] || empty($result['json'])) {
+
+        if (empty($result['ok']) || empty($result['json'])) {
             return $templates;
         }
 
-        // Look for template field in schema
         $schema = $result['json']['schema']['properties']['template'] ?? null;
-        
-        if ($schema && isset($schema['enum'])) {
-            // WordPress returns template filenames in enum
+
+        if (is_array($schema) && isset($schema['enum']) && is_array($schema['enum'])) {
             foreach ($schema['enum'] as $templateFile) {
+                $templateFile = (string) $templateFile;
                 if ($templateFile === '') {
                     $templates[''] = '— Default Template —';
                 } else {
-                    // Convert filename to readable name
                     $templates[$templateFile] = $this->formatTemplateName($templateFile);
                 }
             }
@@ -135,19 +118,12 @@ class TemplateService
      */
     private function formatTemplateName(string $filename): string
     {
-        // Remove .php extension
-        $name = preg_replace('/\.php$/', '', $filename);
-        
-        // Remove common prefixes
-        $name = preg_replace('/^(template|page|single|tpl)-?/', '', $name);
-        
-        // Convert dashes/underscores to spaces
+        $name = preg_replace('/\.php$/', '', $filename) ?? $filename;
+        $name = preg_replace('/^(template|page|single|tpl)-?/', '', $name) ?? $name;
         $name = str_replace(['-', '_'], ' ', $name);
-        
-        // Title case
         $name = ucwords(trim($name));
-        
-        return $name ?: $filename;
+
+        return $name !== '' ? $name : $filename;
     }
 
     /**

@@ -5,26 +5,7 @@
  * Modern class-based front controller for WordPress Quick Tools.
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
-
-use QuickWP\QuickWP;
-use QuickWP\Config\ConfigLoader;
-use QuickWP\Http\AccessControl;
-
-// Initialize config loader
-$baseDir = dirname(__DIR__);
-$loader = new ConfigLoader($baseDir);
-$siteKey = $loader->resolveSiteKey();
-$config = $loader->createSiteConfig($siteKey);
-
-// Enforce access control
-$access = new AccessControl($config);
-$access->enforce();
-
-// Get available sites
-$sites = $loader->getSites();
-$siteLabel = $loader->getSiteLabel($siteKey);
-$siteSuffix = $siteKey !== '' ? '?site=' . urlencode($siteKey) : '';
+require_once __DIR__ . '/partials/bootstrap.php';
 
 ?><!DOCTYPE html>
 <html lang="en">

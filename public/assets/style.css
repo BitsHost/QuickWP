@@ -536,3 +536,88 @@ code {
 .footer a:hover {
     text-decoration: underline;
 }
+
+/* Site Switcher */
+.site-switcher {
+    background: #f0f7fc;
+    border: 1px solid #c3ddf0;
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.site-switcher form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.site-switcher label {
+    margin: 0;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--primary);
+}
+.site-switcher select {
+    padding: 6px 10px;
+    border: 1px solid #c3ddf0;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    background: #fff;
+    min-width: 150px;
+    width: auto;
+}
+.site-switcher .btn-small {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    margin: 0;
+}
+
+/* File Upload Dropzone */
+.file-upload {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+/* Taxonomy Cards & Term Chips */
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+@media (max-width: 700px) {
+    .grid-2 { grid-template-columns: 1fr; }
+}
+.form-card {
+    background: #fafafa;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+}
+.form-card h2 {
+    font-size: 1.1rem;
+    margin: 0 0 12px;
+}
+.term-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+.term-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #e5f2fa;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+}
+.term-item .id {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}

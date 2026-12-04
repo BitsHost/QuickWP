@@ -103,7 +103,7 @@ class AccessControl
             return false;
         }
 
-        $this->ensureSessionStarted();
+        SessionHelper::start();
 
         $provided = $_GET['token']
             ?? $_POST['token']
@@ -122,20 +122,5 @@ class AccessControl
         }
 
         return false;
-    }
-
-    /**
-     * Start PHP session safely when running in a web context.
-     */
-    private function ensureSessionStarted(): void
-    {
-        if (PHP_SAPI === 'cli' || session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
-            return;
-        }
-
-        session_start([
-            'cookie_httponly' => true,
-            'cookie_samesite' => 'Lax',
-        ]);
     }
 }

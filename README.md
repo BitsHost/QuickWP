@@ -1,6 +1,6 @@
 # QuickWP – WordPress REST API Toolkit
 
-[![PHP Version](https://img.shields.io/badge/PHP-8.0%2B-blue)](https://php.net)
+[![PHP Version](https://img.shields.io/badge/PHP-8.3%2B-blue)](https://php.net)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![Packagist](https://img.shields.io/packagist/v/bitshost/quickwp)](https://packagist.org/packages/bitshost/quickwp)
 
@@ -14,7 +14,7 @@ composer require bitshost/quickwp
 
 ## 📋 Requirements
 
-- PHP 8.0+ (with `ext-curl` and `ext-json`)
+- PHP 8.3+ (with `ext-curl` and `ext-json`)
 - WordPress site with REST API enabled
 - WordPress Application Password for authentication
 
@@ -345,7 +345,7 @@ All service methods return a standardized response array:
 
 ## 📋 Requirements
 
-- PHP 8.0 or higher
+- PHP 8.3 or higher
 - cURL and JSON extensions (`ext-curl`, `ext-json`)
 - WordPress 5.6+ (for Application Passwords)
 - WordPress REST API enabled

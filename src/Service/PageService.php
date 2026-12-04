@@ -2,43 +2,28 @@
 
 namespace QuickWP\Service;
 
-use QuickWP\Config\SiteConfig;
-use QuickWP\Http\RestClient;
-
 /**
  * Service for creating and managing WordPress pages via REST API.
  */
-class PageService
+class PageService extends AbstractService
 {
-    private SiteConfig $config;
-    private RestClient $client;
-
-    public function __construct(SiteConfig $config, RestClient $client)
-    {
-        $this->config = $config;
-        $this->client = $client;
-    }
-
     /**
      * Create a new page.
      *
-     * @param array $data Page data (title, content, status, excerpt, slug, parent, menu_order, template, etc.)
+     * @param array<string, mixed> $data Page data (title, content, status, excerpt, slug, parent, menu_order, template, etc.)
      * @param string|null $username Override username (optional)
      * @param string|null $appPassword Override app password (optional)
-     * @return array Response with 'ok', 'http_code', 'json', etc.
+     * @return array<string, mixed> Response with 'ok', 'http_code', 'json', etc.
      */
     public function create(array $data, ?string $username = null, ?string $appPassword = null): array
     {
         $endpoint = $this->config->getPagesEndpoint();
-        
         if ($endpoint === '') {
             return $this->errorResponse('Pages endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
-
-        if ($user === '' || $pass === '') {
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
+        if (!$this->hasCredentials($user, $pass)) {
             return $this->errorResponse('WordPress credentials not configured.');
         }
 
@@ -55,30 +40,25 @@ class PageService
      * Update an existing page.
      *
      * @param int $pageId Page ID
-     * @param array $data Fields to update
+     * @param array<string, mixed> $data Fields to update
      * @param string|null $username Override username (optional)
      * @param string|null $appPassword Override app password (optional)
-     * @return array Response
+     * @return array<string, mixed> Response
      */
     public function update(int $pageId, array $data, ?string $username = null, ?string $appPassword = null): array
     {
         $endpoint = $this->config->getPagesEndpoint();
-        
         if ($endpoint === '') {
             return $this->errorResponse('Pages endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
-
-        if ($user === '' || $pass === '') {
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
+        if (!$this->hasCredentials($user, $pass)) {
             return $this->errorResponse('WordPress credentials not configured.');
         }
 
-        $url = rtrim($endpoint, '/') . '/' . $pageId;
-
         return $this->client->postJson(
-            $url,
+            $this->appendId($endpoint, $pageId),
             $this->buildPayload($data, true),
             $user,
             $pass,
@@ -88,72 +68,98 @@ class PageService
 
     /**
      * Get a single page by ID.
+     *
+     * @return array<string, mixed>
      */
     public function get(int $pageId, ?string $username = null, ?string $appPassword = null): array
     {
         $endpoint = $this->config->getPagesEndpoint();
-        
         if ($endpoint === '') {
             return $this->errorResponse('Pages endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
 
-        $url = rtrim($endpoint, '/') . '/' . $pageId;
-
-        return $this->client->get($url, $user, $pass, $this->config->verifySsl());
+        return $this->client->get(
+            $this->appendId($endpoint, $pageId),
+            $user,
+            $pass,
+            $this->config->verifySsl()
+        );
     }
 
     /**
      * List pages with optional filters.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
      */
     public function list(array $params = [], ?string $username = null, ?string $appPassword = null): array
     {
         $endpoint = $this->config->getPagesEndpoint();
-        
         if ($endpoint === '') {
             return $this->errorResponse('Pages endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
 
-        $url = $endpoint;
-        if (!empty($params)) {
-            $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query($params);
+        return $this->client->get(
+            $this->appendQuery($endpoint, $params),
+            $user,
+            $pass,
+            $this->config->verifySsl()
+        );
+    }
+
+    /**
+     * Fetch all pages across all pagination pages automatically.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    public function listAll(array $params = [], ?string $username = null, ?string $appPassword = null, int $maxPages = 100): array
+    {
+        $endpoint = $this->config->getPagesEndpoint();
+        if ($endpoint === '') {
+            return $this->errorResponse('Pages endpoint not configured.');
         }
 
-        return $this->client->get($url, $user, $pass, $this->config->verifySsl());
+        return $this->fetchAllPages($endpoint, $params, $username, $appPassword, $maxPages);
     }
 
     /**
      * Delete a page.
+     *
+     * @return array<string, mixed>
      */
     public function delete(int $pageId, bool $force = false, ?string $username = null, ?string $appPassword = null): array
     {
         $endpoint = $this->config->getPagesEndpoint();
-        
         if ($endpoint === '') {
             return $this->errorResponse('Pages endpoint not configured.');
         }
 
-        $user = $username ?? $this->config->getUsername();
-        $pass = $appPassword ?? $this->config->getAppPassword();
+        [$user, $pass] = $this->resolveCredentials($username, $appPassword);
 
-        $url = rtrim($endpoint, '/') . '/' . $pageId;
-
-        return $this->client->delete($url, $user, $pass, $this->config->verifySsl(), $force);
+        return $this->client->delete(
+            $this->appendId($endpoint, $pageId),
+            $user,
+            $pass,
+            $this->config->verifySsl(),
+            $force
+        );
     }
 
     /**
      * Build page payload from input data.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
     private function buildPayload(array $data, bool $isUpdate = false): array
     {
         $payload = [];
 
-        // Standard fields
         $fields = ['title', 'content', 'excerpt', 'status', 'slug', 'date', 'author', 'featured_media', 'comment_status', 'ping_status'];
         $clearableFields = ['excerpt', 'featured_media'];
 
@@ -167,7 +173,6 @@ class PageService
             }
         }
 
-        // Page-specific fields
         if (isset($data['parent'])) {
             $payload['parent'] = (int) $data['parent'];
         }
@@ -183,26 +188,10 @@ class PageService
             }
         }
 
-        // Meta fields
         if (!empty($data['meta']) && is_array($data['meta'])) {
             $payload['meta'] = $data['meta'];
         }
 
         return $payload;
-    }
-
-    /**
-     * Build an error response.
-     */
-    private function errorResponse(string $message): array
-    {
-        return [
-            'ok' => false,
-            'http_code' => 0,
-            'curl_error' => $message,
-            'raw_body' => null,
-            'info' => null,
-            'json' => null,
-        ];
     }
 }

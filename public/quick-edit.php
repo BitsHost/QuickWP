@@ -3,27 +3,10 @@
  * QuickWP v2 - Quick Edit by ID Controller
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/partials/bootstrap.php';
 
 use QuickWP\QuickWP;
-use QuickWP\Config\ConfigLoader;
-use QuickWP\Http\AccessControl;
 use QuickWP\Http\CsrfProtection;
-
-// Initialize
-$baseDir = dirname(__DIR__);
-$loader = new ConfigLoader($baseDir);
-$siteKey = $loader->resolveSiteKey();
-$config = $loader->createSiteConfig($siteKey);
-
-// Enforce access
-$access = new AccessControl($config);
-$access->enforce();
-
-$siteSuffix = $siteKey !== '' ? '?site=' . urlencode($siteKey) : '';
-
-// Initialize QuickWP
-$qwp = new QuickWP($config);
 
 $message = null;
 $error = null;
