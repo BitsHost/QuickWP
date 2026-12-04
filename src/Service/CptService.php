@@ -192,6 +192,9 @@ class CptService extends AbstractService
         if (!empty($data['meta']) && is_array($data['meta'])) {
             $payload['meta'] = $data['meta'];
         }
+        if (!empty($data['acf']) && is_array($data['acf'])) {
+            $payload['acf'] = $data['acf'];
+        }
 
         return $payload;
     }

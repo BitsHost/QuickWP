@@ -196,6 +196,9 @@ class RestClient implements RestClientInterface
             $ch = curl_init($url);
             $responseHeaders = '';
             $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if ($jsonPayload === false) {
+                $jsonPayload = '{}';
+            }
 
             curl_setopt_array($ch, [
                 CURLOPT_POST => true,
@@ -231,9 +234,13 @@ class RestClient implements RestClientInterface
             $ch = curl_init($url);
             $responseHeaders = '';
             $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if ($jsonPayload === false) {
+                $jsonPayload = '{}';
+            }
+            $httpMethod = $method !== '' ? $method : 'POST';
 
             curl_setopt_array($ch, [
-                CURLOPT_CUSTOMREQUEST => $method,
+                CURLOPT_CUSTOMREQUEST => $httpMethod,
                 CURLOPT_HTTPHEADER => [
                     'Content-Type: application/json; charset=utf-8',
                     'Authorization: ' . $this->buildAuthHeader($username, $appPassword),

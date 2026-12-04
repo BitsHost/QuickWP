@@ -28,6 +28,8 @@ $navItems = [
     'media'    => ['url' => 'quick-media.php', 'label' => 'Media'],
     'cpt'      => ['url' => 'quick-cpt.php', 'label' => 'CPT'],
     'taxonomy' => ['url' => 'quick-taxonomy.php', 'label' => 'Taxonomy'],
+    'menus'    => ['url' => 'quick-menus.php', 'label' => 'Menus'],
+    'comments' => ['url' => 'quick-comments.php', 'label' => 'Comments'],
     'edit'     => ['url' => 'quick-edit.php', 'label' => 'Edit'],
     'list'     => ['url' => 'quick-list.php', 'label' => 'Browse'],
 ];
