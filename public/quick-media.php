@@ -8,6 +8,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use QuickWP\QuickWP;
 use QuickWP\Config\ConfigLoader;
 use QuickWP\Http\AccessControl;
+use QuickWP\Http\CsrfProtection;
 
 // Initialize
 $baseDir = dirname(__DIR__);
@@ -29,6 +30,9 @@ $error = null;
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CsrfProtection::validate()) {
+        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+    } else {
     $title = trim($_POST['title'] ?? '');
     $altText = trim($_POST['alt_text'] ?? '');
     $caption = trim($_POST['caption'] ?? '');
@@ -67,9 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($featuredFor > 0 && $mediaId) {
                 $featuredResult = $qwp->media()->setFeaturedImage(
                     $featuredFor,
-                    $mediaId,
-                    $username !== '' ? $username : null,
-                    $password !== '' ? $password : null
+                    $mediaId
                 );
 
                 if (QuickWP::isSuccess($featuredResult)) {
@@ -83,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $error = 'Error: ' . QuickWP::getError($result);
         }
+    }
     }
 }
 
@@ -217,6 +220,7 @@ $navLinks = [
     <?php endif; ?>
 
     <form method="post" enctype="multipart/form-data">
+        <?= CsrfProtection::field() ?>
         <?php if ($siteKey !== ''): ?>
             <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">
         <?php endif; ?>

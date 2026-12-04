@@ -1,6 +1,6 @@
 # QuickWP – WordPress REST API Toolkit
 
-[![PHP Version](https://img.shields.io/badge/PHP-7.4%2B-blue)](https://php.net)
+[![PHP Version](https://img.shields.io/badge/PHP-8.0%2B-blue)](https://php.net)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![Packagist](https://img.shields.io/packagist/v/bitshost/quickwp)](https://packagist.org/packages/bitshost/quickwp)
 
@@ -14,7 +14,7 @@ composer require bitshost/quickwp
 
 ## 📋 Requirements
 
-- PHP 7.4+
+- PHP 8.0+ (with `ext-curl` and `ext-json`)
 - WordPress site with REST API enabled
 - WordPress Application Password for authentication
 
@@ -158,6 +158,7 @@ $pages->create(['title' => 'New Page', 'parent' => 0, 'template' => 'full-width.
 // Media
 $media = $qwp->media();
 $media->upload($_FILES['file'], ['title' => 'My Image', 'alt_text' => 'Alt text']);
+$media->uploadFromPath('/path/to/local/image.jpg', ['title' => 'Local Image', 'alt_text' => 'Alt text']);
 $media->setFeaturedImage(postId: 123, mediaId: 456);
 
 // Taxonomies
@@ -344,8 +345,8 @@ All service methods return a standardized response array:
 
 ## 📋 Requirements
 
-- PHP 7.4 or higher
-- cURL extension
+- PHP 8.0 or higher
+- cURL and JSON extensions (`ext-curl`, `ext-json`)
 - WordPress 5.6+ (for Application Passwords)
 - WordPress REST API enabled
 

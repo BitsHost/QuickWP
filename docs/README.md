@@ -5,11 +5,10 @@ Detailed documentation for the QuickWP WordPress REST API Toolkit.
 ## Table of Contents
 
 - [Getting Started](GETTING_STARTED.md) – Installation and initial setup
-- [Configuration](CONFIGURATION.md) – All configuration options explained
-- [API Reference](API_REFERENCE.md) – Complete class and method reference
-- [Web Interface](WEB_INTERFACE.md) – Using the web-based tools
-- [Examples](EXAMPLES.md) – Code examples and use cases
-- [Troubleshooting](TROUBLESHOOTING.md) – Common issues and solutions
+- [Configuration](../README.md#%EF%B8%8F-configuration-reference) – All configuration options explained
+- [API Reference](../README.md#-api-reference) – Complete class and method reference
+- [Programmatic Usage](../README.md#-programmatic-usage) – Code examples and use cases
+- [Security Best Practices](../README.md#%EF%B8%8F-security-best-practices) – Hardening and access control
 
 ## Quick Links
 
@@ -18,7 +17,7 @@ Detailed documentation for the QuickWP WordPress REST API Toolkit.
 If you just want to use the web interface:
 
 1. Run `composer install`
-2. Copy `quick-config-example.php` to `quick-config.php`
+2. Copy `quick-config.example.php` to `quick-config.php`
 3. Edit `quick-config.php` with your WordPress site details
 4. Open `public/index.php` in your browser
 

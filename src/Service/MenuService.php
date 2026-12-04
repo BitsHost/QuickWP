@@ -24,14 +24,38 @@ class MenuService
     }
 
     /**
+     * Build a REST endpoint URL for menu resources, supporting both
+     * pretty permalinks (/wp-json/wp/v2) and ?rest_route=/wp/v2.
+     */
+    private function buildEndpoint(string $path, array $query = []): string
+    {
+        $base = $this->config->getBaseEndpoint();
+        if ($base === '') {
+            return '';
+        }
+
+        $url = rtrim($base, '/') . '/' . ltrim($path, '/');
+
+        if (!empty($query)) {
+            $separator = strpos($url, '?') === false ? '?' : '&';
+            $url .= $separator . http_build_query($query);
+        }
+
+        return $url;
+    }
+
+    /**
      * Get all registered menus.
      * 
      * @return array Response with menu locations and their IDs
      */
     public function getMenus(): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menu-locations';
-        
+        $endpoint = $this->buildEndpoint('/menu-locations');
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -46,8 +70,11 @@ class MenuService
      */
     public function getMenuByLocation(string $location): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menu-locations/' . urlencode($location);
-        
+        $endpoint = $this->buildEndpoint('/menu-locations/' . urlencode($location));
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -62,8 +89,14 @@ class MenuService
      */
     public function getMenuItems(int $menuId): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menu-items?menus=' . $menuId . '&per_page=100';
-        
+        $endpoint = $this->buildEndpoint('/menu-items', [
+            'menus' => $menuId,
+            'per_page' => 100,
+        ]);
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -79,8 +112,11 @@ class MenuService
      */
     public function createMenuItem(int $menuId, array $data): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menu-items';
-        
+        $endpoint = $this->buildEndpoint('/menu-items');
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -108,8 +144,11 @@ class MenuService
      */
     public function updateMenuItem(int $itemId, array $data): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menu-items/' . $itemId;
-        
+        $endpoint = $this->buildEndpoint('/menu-items/' . $itemId);
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -135,8 +174,11 @@ class MenuService
      */
     public function deleteMenuItem(int $itemId, bool $force = false): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menu-items/' . $itemId;
-        
+        $endpoint = $this->buildEndpoint('/menu-items/' . $itemId);
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -150,8 +192,11 @@ class MenuService
      */
     public function getNavMenus(): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menus?per_page=100';
-        
+        $endpoint = $this->buildEndpoint('/menus', ['per_page' => 100]);
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -166,8 +211,11 @@ class MenuService
      */
     public function getNavMenu(int $menuId): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menus/' . $menuId;
-        
+        $endpoint = $this->buildEndpoint('/menus/' . $menuId);
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -183,8 +231,11 @@ class MenuService
      */
     public function createNavMenu(string $name, string $slug = ''): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menus';
-        
+        $endpoint = $this->buildEndpoint('/menus');
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 
@@ -215,8 +266,11 @@ class MenuService
      */
     public function deleteNavMenu(int $menuId, bool $force = true): array
     {
-        $endpoint = $this->config->getBaseEndpoint() . '/menus/' . $menuId;
-        
+        $endpoint = $this->buildEndpoint('/menus/' . $menuId);
+        if ($endpoint === '') {
+            return $this->errorResponse('Base endpoint not configured.');
+        }
+
         $user = $this->config->getUsername();
         $pass = $this->config->getAppPassword();
 

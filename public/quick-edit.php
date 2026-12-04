@@ -8,6 +8,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use QuickWP\QuickWP;
 use QuickWP\Config\ConfigLoader;
 use QuickWP\Http\AccessControl;
+use QuickWP\Http\CsrfProtection;
 
 // Initialize
 $baseDir = dirname(__DIR__);
@@ -63,6 +64,9 @@ if ($action === 'load' && $itemId > 0) {
 
 // Save changes
 if ($action === 'save' && $itemId > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CsrfProtection::validate()) {
+        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+    } else {
     $data = [];
 
     if (isset($_POST['title'])) $data['title'] = trim($_POST['title']);
@@ -114,7 +118,8 @@ if ($action === 'save' && $itemId > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') 
     }
 
     if (QuickWP::isSuccess($result)) {
-        $message = ucfirst($itemType === 'cpt' ? $cptSlug : $itemType) . ' updated successfully.';
+        $safeLabel = htmlspecialchars(ucfirst($itemType === 'cpt' ? $cptSlug : $itemType), ENT_QUOTES, 'UTF-8');
+        $message = $safeLabel . ' updated successfully.';
         $loadedItem = $result['json'];
     } else {
         $error = 'Update failed: ' . QuickWP::getError($result);
@@ -128,10 +133,14 @@ if ($action === 'save' && $itemId > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') 
             $loadedItem = $loadResult['json'];
         }
     }
+    }
 }
 
 // Delete item
 if ($action === 'delete' && $itemId > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CsrfProtection::validate()) {
+        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+    } else {
     $svcInfo = getServiceForType($qwp, $itemType, $cptSlug);
     $force = isset($_POST['force_delete']) && $_POST['force_delete'] === '1';
     
@@ -142,7 +151,8 @@ if ($action === 'delete' && $itemId > 0 && $_SERVER['REQUEST_METHOD'] === 'POST'
     }
 
     if (QuickWP::isSuccess($result)) {
-        $message = ucfirst($itemType === 'cpt' ? $cptSlug : $itemType) . ' deleted successfully.' . ($force ? ' (permanently)' : ' (trashed)');
+        $safeLabel = htmlspecialchars(ucfirst($itemType === 'cpt' ? $cptSlug : $itemType), ENT_QUOTES, 'UTF-8');
+        $message = $safeLabel . ' deleted successfully.' . ($force ? ' (permanently)' : ' (trashed)');
         $loadedItem = null; // Clear loaded item
         $itemId = 0;
     } else {
@@ -156,6 +166,7 @@ if ($action === 'delete' && $itemId > 0 && $_SERVER['REQUEST_METHOD'] === 'POST'
         if (QuickWP::isSuccess($loadResult)) {
             $loadedItem = $loadResult['json'];
         }
+    }
     }
 }
 
@@ -487,6 +498,7 @@ $navLinks = [
 
         <!-- Edit Form -->
         <form method="post">
+            <?= CsrfProtection::field() ?>
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="item_type" value="<?= htmlspecialchars($itemType) ?>">
             <input type="hidden" name="cpt_slug" value="<?= htmlspecialchars($cptSlug) ?>">
@@ -598,7 +610,8 @@ $navLinks = [
         </form>
 
         <!-- Delete Form (separate to avoid accidental submission) -->
-        <form method="post" class="delete-form" onsubmit="return confirm('Are you sure you want to delete this <?= $itemType === 'cpt' ? htmlspecialchars($cptSlug) : $itemType ?>?');">
+        <form method="post" class="delete-form" onsubmit="return confirm('Are you sure you want to delete this <?= $itemType === 'cpt' ? htmlspecialchars($cptSlug, ENT_QUOTES, 'UTF-8') : htmlspecialchars($itemType, ENT_QUOTES, 'UTF-8') ?>?');">
+            <?= CsrfProtection::field() ?>
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="item_type" value="<?= htmlspecialchars($itemType) ?>">
             <input type="hidden" name="cpt_slug" value="<?= htmlspecialchars($cptSlug) ?>">
