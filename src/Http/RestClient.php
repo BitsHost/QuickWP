@@ -215,7 +215,19 @@ class RestClient
     }
 
     /**
-     * Upload a file (multipart/form-data).
+     * Sanitize filename for use in Content-Disposition header.
+     */
+    private function sanitizeFilename(string $filename): string
+    {
+        $filename = basename(str_replace('\\', '/', $filename));
+        $filename = preg_replace('/["\\\\\r\n\x00-\x1F\x7F]/', '', $filename) ?? '';
+        $filename = trim($filename);
+
+        return $filename !== '' ? $filename : 'upload';
+    }
+
+    /**
+     * Upload a file (multipart/form-data) from PHP $_FILES array.
      */
     public function uploadFile(
         string $url,
@@ -233,15 +245,66 @@ class RestClient
                 'raw_body' => null,
                 'info' => null,
                 'json' => null,
+                'headers' => [],
             ];
         }
 
+        $filename = $this->sanitizeFilename((string) ($fileInfo['name'] ?? 'upload'));
+        $mime = !empty($fileInfo['type']) ? (string) $fileInfo['type'] : 'application/octet-stream';
+
+        return $this->sendFileUpload($url, (string) $fileInfo['tmp_name'], $filename, $mime, $additionalFields, $username, $appPassword, $verifySsl);
+    }
+
+    /**
+     * Upload a local file from disk (for programmatic / CLI usage).
+     */
+    public function uploadLocalFile(
+        string $url,
+        string $filePath,
+        array $additionalFields,
+        string $username,
+        string $appPassword,
+        bool $verifySsl = true,
+        ?string $filename = null,
+        ?string $mimeType = null
+    ): array {
+        if ($filePath === '' || !is_file($filePath) || !is_readable($filePath)) {
+            return [
+                'ok' => false,
+                'http_code' => 0,
+                'curl_error' => 'Local file not found or not readable.',
+                'raw_body' => null,
+                'info' => null,
+                'json' => null,
+                'headers' => [],
+            ];
+        }
+
+        $safeFilename = $this->sanitizeFilename($filename ?? basename($filePath));
+        if ($mimeType === null || $mimeType === '') {
+            $detected = function_exists('mime_content_type') ? @mime_content_type($filePath) : false;
+            $mimeType = is_string($detected) && $detected !== '' ? $detected : 'application/octet-stream';
+        }
+
+        return $this->sendFileUpload($url, $filePath, $safeFilename, $mimeType, $additionalFields, $username, $appPassword, $verifySsl);
+    }
+
+    /**
+     * Internal multipart file upload execution.
+     */
+    private function sendFileUpload(
+        string $url,
+        string $filePath,
+        string $filename,
+        string $mime,
+        array $additionalFields,
+        string $username,
+        string $appPassword,
+        bool $verifySsl
+    ): array {
         $ch = curl_init($url);
 
-        $filename = $fileInfo['name'] ?? 'upload';
-        $mime = $fileInfo['type'] ?? 'application/octet-stream';
-
-        $curlFile = new \CURLFile($fileInfo['tmp_name'], $mime, $filename);
+        $curlFile = new \CURLFile($filePath, $mime, $filename);
 
         $postFields = array_merge($additionalFields, [
             'file' => $curlFile,

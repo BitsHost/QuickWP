@@ -8,6 +8,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use QuickWP\QuickWP;
 use QuickWP\Config\ConfigLoader;
 use QuickWP\Http\AccessControl;
+use QuickWP\Http\CsrfProtection;
 
 // Initialize
 $baseDir = dirname(__DIR__);
@@ -29,6 +30,9 @@ $error = null;
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CsrfProtection::validate()) {
+        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+    } else {
     $cptSlug = trim($_POST['cpt_slug'] ?? $config->getDefaultCptSlug());
     $customEndpoint = trim($_POST['cpt_endpoint'] ?? '');
     $title = trim($_POST['title'] ?? '');
@@ -64,17 +68,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (QuickWP::isSuccess($result)) {
             $itemId = QuickWP::getId($result);
             $itemLink = QuickWP::getLink($result);
+            $safeLabel = htmlspecialchars(ucfirst($cptSlug), ENT_QUOTES, 'UTF-8');
 
             if ($itemLink) {
-                $message = ucfirst($cptSlug) . ' created: <a href="' . htmlspecialchars($itemLink, ENT_QUOTES, 'UTF-8') . '" target="_blank">View</a>';
+                $message = $safeLabel . ' created: <a href="' . htmlspecialchars($itemLink, ENT_QUOTES, 'UTF-8') . '" target="_blank">View</a>';
             } elseif ($itemId) {
-                $message = ucfirst($cptSlug) . ' created. ID: ' . $itemId;
+                $message = $safeLabel . ' created. ID: ' . $itemId;
             } else {
-                $message = ucfirst($cptSlug) . ' created successfully.';
+                $message = $safeLabel . ' created successfully.';
             }
         } else {
             $error = 'Error: ' . QuickWP::getError($result);
         }
+    }
     }
 }
 
@@ -228,6 +234,7 @@ $navLinks = [
     <?php endif; ?>
 
     <form method="post">
+        <?= CsrfProtection::field() ?>
         <?php if ($siteKey !== ''): ?>
             <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">
         <?php endif; ?>

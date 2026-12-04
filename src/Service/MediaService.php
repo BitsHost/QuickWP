@@ -61,6 +61,56 @@ class MediaService
     }
 
     /**
+     * Upload a local file from disk (programmatic / CLI usage).
+     *
+     * @param string $filePath Absolute or relative path to a readable local file
+     * @param array $data Additional media data (title, alt_text, caption, description, post)
+     * @param string|null $username Override username (optional)
+     * @param string|null $appPassword Override app password (optional)
+     * @param string|null $filename Override filename sent to WordPress (optional)
+     * @param string|null $mimeType Override MIME type (optional)
+     * @return array Response with 'ok', 'http_code', 'json', etc.
+     */
+    public function uploadFromPath(
+        string $filePath,
+        array $data = [],
+        ?string $username = null,
+        ?string $appPassword = null,
+        ?string $filename = null,
+        ?string $mimeType = null
+    ): array {
+        $endpoint = $this->config->getMediaEndpoint();
+
+        if ($endpoint === '') {
+            $endpoint = $this->config->deriveEndpoint($this->config->getPostsEndpoint(), 'media');
+        }
+
+        if ($endpoint === '') {
+            return $this->errorResponse('Media endpoint not configured.');
+        }
+
+        $user = $username ?? $this->config->getUsername();
+        $pass = $appPassword ?? $this->config->getAppPassword();
+
+        if ($user === '' || $pass === '') {
+            return $this->errorResponse('WordPress credentials not configured.');
+        }
+
+        $fields = $this->buildMediaFields($data);
+
+        return $this->client->uploadLocalFile(
+            $endpoint,
+            $filePath,
+            $fields,
+            $user,
+            $pass,
+            $this->config->verifySsl(),
+            $filename,
+            $mimeType
+        );
+    }
+
+    /**
      * Set featured image for a post.
      *
      * @param int $postId Post ID
@@ -174,7 +224,7 @@ class MediaService
 
         return $this->client->postJson(
             $url,
-            $this->buildMediaFields($data),
+            $this->buildMediaFields($data, true),
             $user,
             $pass,
             $this->config->verifySsl()
@@ -207,22 +257,28 @@ class MediaService
     /**
      * Build media fields array from input data.
      */
-    private function buildMediaFields(array $data): array
+    private function buildMediaFields(array $data, bool $isUpdate = false): array
     {
         $fields = [];
 
         // Standard media fields
         $mediaFields = ['title', 'alt_text', 'caption', 'description'];
-        
+
         foreach ($mediaFields as $field) {
-            if (!empty($data[$field])) {
+            if (!array_key_exists($field, $data) || $data[$field] === null) {
+                continue;
+            }
+            if ($data[$field] !== '' || $isUpdate) {
                 $fields[$field] = $data[$field];
             }
         }
 
         // Attach to post
-        if (!empty($data['post']) && (int) $data['post'] > 0) {
-            $fields['post'] = (int) $data['post'];
+        if (array_key_exists('post', $data) && $data['post'] !== null) {
+            $postId = (int) $data['post'];
+            if ($postId > 0 || $isUpdate) {
+                $fields['post'] = $postId;
+            }
         }
 
         return $fields;

@@ -79,7 +79,7 @@ class PostService
 
         return $this->client->postJson(
             $url,
-            $this->buildPayload($data),
+            $this->buildPayload($data, true),
             $user,
             $pass,
             $this->config->verifySsl()
@@ -149,25 +149,34 @@ class PostService
     /**
      * Build post payload from input data.
      */
-    private function buildPayload(array $data): array
+    private function buildPayload(array $data, bool $isUpdate = false): array
     {
         $payload = [];
 
         // Standard fields
-        $fields = ['title', 'content', 'excerpt', 'status', 'slug', 'date', 'author', 'featured_media', 'comment_status', 'ping_status', 'format', 'sticky'];
-        
+        $fields = ['title', 'content', 'excerpt', 'status', 'slug', 'date', 'author', 'featured_media', 'comment_status', 'ping_status', 'format', 'sticky', 'template'];
+        $clearableFields = ['excerpt', 'template', 'featured_media', 'sticky'];
+
         foreach ($fields as $field) {
-            if (isset($data[$field]) && $data[$field] !== '') {
+            if (!array_key_exists($field, $data) || $data[$field] === null) {
+                continue;
+            }
+
+            if ($data[$field] !== '' || ($isUpdate && in_array($field, $clearableFields, true))) {
                 $payload[$field] = $data[$field];
             }
         }
 
         // Taxonomy fields (arrays of IDs)
-        if (!empty($data['categories'])) {
-            $payload['categories'] = $this->parseIdList($data['categories']);
+        if (array_key_exists('categories', $data) && $data['categories'] !== null) {
+            if (!empty($data['categories']) || $isUpdate) {
+                $payload['categories'] = $this->parseIdList($data['categories']);
+            }
         }
-        if (!empty($data['tags'])) {
-            $payload['tags'] = $this->parseIdList($data['tags']);
+        if (array_key_exists('tags', $data) && $data['tags'] !== null) {
+            if (!empty($data['tags']) || $isUpdate) {
+                $payload['tags'] = $this->parseIdList($data['tags']);
+            }
         }
 
         // Meta fields

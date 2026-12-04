@@ -79,7 +79,7 @@ class PageService
 
         return $this->client->postJson(
             $url,
-            $this->buildPayload($data),
+            $this->buildPayload($data, true),
             $user,
             $pass,
             $this->config->verifySsl()
@@ -149,15 +149,20 @@ class PageService
     /**
      * Build page payload from input data.
      */
-    private function buildPayload(array $data): array
+    private function buildPayload(array $data, bool $isUpdate = false): array
     {
         $payload = [];
 
         // Standard fields
         $fields = ['title', 'content', 'excerpt', 'status', 'slug', 'date', 'author', 'featured_media', 'comment_status', 'ping_status'];
-        
+        $clearableFields = ['excerpt', 'featured_media'];
+
         foreach ($fields as $field) {
-            if (isset($data[$field]) && $data[$field] !== '') {
+            if (!array_key_exists($field, $data) || $data[$field] === null) {
+                continue;
+            }
+
+            if ($data[$field] !== '' || ($isUpdate && in_array($field, $clearableFields, true))) {
                 $payload[$field] = $data[$field];
             }
         }
@@ -172,8 +177,10 @@ class PageService
         if (isset($data['menu_order'])) {
             $payload['menu_order'] = (int) $data['menu_order'];
         }
-        if (!empty($data['template'])) {
-            $payload['template'] = $data['template'];
+        if (array_key_exists('template', $data) && $data['template'] !== null) {
+            if ($data['template'] !== '' || $isUpdate) {
+                $payload['template'] = $data['template'];
+            }
         }
 
         // Meta fields

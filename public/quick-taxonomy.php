@@ -8,6 +8,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use QuickWP\QuickWP;
 use QuickWP\Config\ConfigLoader;
 use QuickWP\Http\AccessControl;
+use QuickWP\Http\CsrfProtection;
 
 // Initialize
 $baseDir = dirname(__DIR__);
@@ -34,7 +35,9 @@ $action = $_POST['action'] ?? ($_GET['action'] ?? 'list');
 
 // Handle form submissions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if ($action === 'create_category') {
+    if (!CsrfProtection::validate()) {
+        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+    } elseif ($action === 'create_category') {
         $name = trim($_POST['category_name'] ?? '');
         $slug = trim($_POST['category_slug'] ?? '');
         $description = trim($_POST['category_description'] ?? '');
@@ -253,6 +256,7 @@ $navLinks = [
         <div class="form-card">
             <h2>Create Category</h2>
             <form method="post">
+                <?= CsrfProtection::field() ?>
                 <input type="hidden" name="action" value="create_category">
                 <?php if ($siteKey !== ''): ?>
                     <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">
@@ -278,6 +282,7 @@ $navLinks = [
         <div class="form-card">
             <h2>Create Tag</h2>
             <form method="post">
+                <?= CsrfProtection::field() ?>
                 <input type="hidden" name="action" value="create_tag">
                 <?php if ($siteKey !== ''): ?>
                     <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">

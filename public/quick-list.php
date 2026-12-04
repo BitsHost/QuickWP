@@ -10,6 +10,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use QuickWP\QuickWP;
 use QuickWP\Config\ConfigLoader;
 use QuickWP\Http\AccessControl;
+use QuickWP\Http\CsrfProtection;
 
 // Initialize
 $baseDir = dirname(__DIR__);
@@ -76,6 +77,9 @@ $bulkMessage = null;
 $bulkError = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['bulk_action']) && !empty($_POST['item_ids'])) {
+    if (!CsrfProtection::validate()) {
+        $bulkError = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+    } else {
     $bulkAction = $_POST['bulk_action'];
     $itemIds = array_map('intval', (array)$_POST['item_ids']);
     $bulkService = $itemType === 'page' ? $qwp->pages() : $qwp->posts();
@@ -123,6 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['bulk_action']) && !e
         $items = $result['json'] ?? [];
         $totalItems = (int)($result['headers']['x-wp-total'] ?? count($items));
         $totalPages = (int)($result['headers']['x-wp-totalpages'] ?? ceil($totalItems / $perPage));
+    }
     }
 }
 
@@ -424,6 +429,7 @@ function buildQueryString(array $params, string $siteKey): string {
 
     <?php if (!empty($items)): ?>
         <form method="post" id="bulk-form">
+            <?= CsrfProtection::field() ?>
             <?php if ($siteKey !== ''): ?>
                 <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">
             <?php endif; ?>

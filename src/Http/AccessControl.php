@@ -63,21 +63,25 @@ class AccessControl
     }
 
     /**
-     * Check HTTP Basic Auth credentials.
+     * Check HTTP Basic Auth credentials using constant-time comparison.
      */
     private function checkBasicAuth(): bool
     {
         $user = $_SERVER['PHP_AUTH_USER'] ?? null;
         $pass = $_SERVER['PHP_AUTH_PW'] ?? null;
 
-        $expectedUser = $this->config->get(SiteConfig::KEY_ACCESS_BASIC_USER, '');
-        $expectedPass = $this->config->get(SiteConfig::KEY_ACCESS_BASIC_PASSWORD, '');
+        $expectedUser = (string) $this->config->get(SiteConfig::KEY_ACCESS_BASIC_USER, '');
+        $expectedPass = (string) $this->config->get(SiteConfig::KEY_ACCESS_BASIC_PASSWORD, '');
 
-        return $user === $expectedUser && $pass === $expectedPass;
+        if (!is_string($user) || !is_string($pass) || $expectedUser === '' || $expectedPass === '') {
+            return false;
+        }
+
+        return hash_equals($expectedUser, $user) && hash_equals($expectedPass, $pass);
     }
 
     /**
-     * Enforce URL token auth.
+     * Enforce URL/header/session token auth.
      */
     private function enforceTokenAuth(): void
     {
@@ -89,13 +93,49 @@ class AccessControl
     }
 
     /**
-     * Check URL token.
+     * Check token from GET, POST, X-QuickWP-Token header, or active session
+     * using constant-time comparison.
      */
     private function checkTokenAuth(): bool
     {
-        $token = $_GET['token'] ?? '';
-        $expectedToken = $this->config->get(SiteConfig::KEY_ACCESS_TOKEN, '');
+        $expectedToken = (string) $this->config->get(SiteConfig::KEY_ACCESS_TOKEN, '');
+        if ($expectedToken === '') {
+            return false;
+        }
 
-        return $token !== '' && $token === $expectedToken;
+        $this->ensureSessionStarted();
+
+        $provided = $_GET['token']
+            ?? $_POST['token']
+            ?? $_SERVER['HTTP_X_QUICKWP_TOKEN']
+            ?? ($_SESSION['quickwp_access_token'] ?? '');
+
+        if (!is_string($provided) || $provided === '') {
+            return false;
+        }
+
+        if (hash_equals($expectedToken, $provided)) {
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                $_SESSION['quickwp_access_token'] = $expectedToken;
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Start PHP session safely when running in a web context.
+     */
+    private function ensureSessionStarted(): void
+    {
+        if (PHP_SAPI === 'cli' || session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
+            return;
+        }
+
+        session_start([
+            'cookie_httponly' => true,
+            'cookie_samesite' => 'Lax',
+        ]);
     }
 }

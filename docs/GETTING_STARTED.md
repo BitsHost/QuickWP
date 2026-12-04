@@ -4,7 +4,7 @@ This guide walks you through setting up QuickWP from scratch.
 
 ## Prerequisites
 
-- **PHP 7.4+** with cURL extension
+- **PHP 8.0+** with `ext-curl` and `ext-json`
 - **Composer** for dependency management
 - **WordPress site** with REST API enabled (WordPress 4.7+)
 - **Application Password** (WordPress 5.6+) or Basic Auth plugin
@@ -14,8 +14,8 @@ This guide walks you through setting up QuickWP from scratch.
 ### 1. Clone or Download
 
 ```bash
-git clone https://github.com/your-repo/QuickWP.git
-cd QuickWP
+git clone https://github.com/bitshost/quickwp.git
+cd quickwp
 ```
 
 ### 2. Install Dependencies
@@ -31,7 +31,7 @@ This creates the `vendor/` directory with the PSR-4 autoloader.
 Copy the example configuration:
 
 ```bash
-cp quick-config-example.php quick-config.php
+cp quick-config.example.php quick-config.php
 ```
 
 Or create a new `quick-config.php`:
@@ -178,7 +178,7 @@ If you see SSL errors during development:
 
 ## Next Steps
 
-- [Configuration](CONFIGURATION.md) – Learn all configuration options
-- [API Reference](API_REFERENCE.md) – Explore the full API
-- [Examples](EXAMPLES.md) – See practical code examples
-- [Web Interface](WEB_INTERFACE.md) – Use the built-in web tools
+- [Configuration](../README.md#%EF%B8%8F-configuration-reference) – Learn all configuration options
+- [API Reference](../README.md#-api-reference) – Explore the full API
+- [Programmatic Usage](../README.md#-programmatic-usage) – See practical code examples
+- [Multi-Site Setup](../README.md#-multi-site-configuration) – Manage multiple WordPress sites
