@@ -121,6 +121,9 @@ $navLinks = [
     ['url' => 'quick-media.php', 'label' => 'Media'],
     ['url' => 'quick-cpt.php', 'label' => 'CPT'],
     ['url' => 'quick-taxonomy.php', 'label' => 'Taxonomy'],
+    ['url' => 'quick-menus.php', 'label' => 'Menus'],
+    ['url' => 'quick-comments.php', 'label' => 'Comments'],
+    ['url' => 'quick-edit.php', 'label' => 'Edit'],
     ['url' => 'quick-list.php', 'label' => 'Browse', 'active' => true],
 ];
 

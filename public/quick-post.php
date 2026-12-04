@@ -1,6 +1,6 @@
 <?php
 /**
- * QuickWP v2 - Create Post Controller
+ * QuickWP - Create Post Controller
  */
 
 require_once __DIR__ . '/partials/bootstrap.php';
@@ -16,61 +16,102 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CsrfProtection::validate()) {
         $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
     } else {
-    $title = trim($_POST['title'] ?? '');
-    $content = trim($_POST['content'] ?? '');
-    $excerpt = trim($_POST['excerpt'] ?? '');
-    $status = $_POST['status'] ?? 'draft';
-    $slug = trim($_POST['slug'] ?? '');
-    $categories = trim($_POST['categories'] ?? '');
-    $tags = trim($_POST['tags'] ?? '');
-    $featuredMedia = (int)($_POST['featured_media'] ?? 0);
-    
-    // Handle template (dropdown + custom input)
-    $template = trim($_POST['template'] ?? '');
-    if ($template === '__custom__') {
-        $template = trim($_POST['template_custom'] ?? '');
-    }
+        $title = trim($_POST['title'] ?? '');
+        $content = trim($_POST['content'] ?? '');
+        $excerpt = trim($_POST['excerpt'] ?? '');
+        $status = $_POST['status'] ?? 'draft';
+        $slug = trim($_POST['slug'] ?? '');
+        $categories = trim($_POST['categories'] ?? '');
+        $tags = trim($_POST['tags'] ?? '');
+        $featuredMedia = (int) ($_POST['featured_media'] ?? 0);
+        $publishDate = trim($_POST['date'] ?? '');
+        $authorId = (int) ($_POST['author'] ?? 0);
+        $commentStatus = $_POST['comment_status'] ?? '';
+        $sticky = !empty($_POST['sticky']);
+        $metaJson = trim($_POST['meta_json'] ?? '');
+        $acfJson = trim($_POST['acf_json'] ?? '');
 
-    if ($title === '' || $content === '') {
-        $error = 'Title and Content are required.';
-    } else {
-        $data = [
-            'title' => $title,
-            'content' => $content,
-            'status' => $status,
-        ];
+        $template = trim($_POST['template'] ?? '');
+        if ($template === '__custom__') {
+            $template = trim($_POST['template_custom'] ?? '');
+        }
 
-        if ($excerpt !== '') $data['excerpt'] = $excerpt;
-        if ($slug !== '') $data['slug'] = $slug;
-        if ($categories !== '') $data['categories'] = $categories;
-        if ($tags !== '') $data['tags'] = $tags;
-        if ($featuredMedia > 0) $data['featured_media'] = $featuredMedia;
-        if ($template !== '') $data['template'] = $template;
-
-        $result = $qwp->posts()->create($data);
-
-        if (QuickWP::isSuccess($result)) {
-            $postId = QuickWP::getId($result);
-            $postLink = QuickWP::getLink($result);
-
-            if ($postLink) {
-                $message = 'Post created: <a href="' . htmlspecialchars($postLink, ENT_QUOTES, 'UTF-8') . '" target="_blank">View Post</a>';
-            } elseif ($postId) {
-                $message = 'Post created. ID: ' . $postId;
-            } else {
-                $message = 'Post created successfully.';
-            }
+        if ($title === '' || $content === '') {
+            $error = 'Title and Content are required.';
         } else {
-            $error = 'Error: ' . QuickWP::getError($result);
+            $data = [
+                'title' => $title,
+                'content' => $content,
+                'status' => $status,
+            ];
+
+            if ($excerpt !== '') $data['excerpt'] = $excerpt;
+            if ($slug !== '') $data['slug'] = $slug;
+            if ($categories !== '') $data['categories'] = $categories;
+            if ($tags !== '') $data['tags'] = $tags;
+            if ($featuredMedia > 0) $data['featured_media'] = $featuredMedia;
+            if ($template !== '') $data['template'] = $template;
+            if ($publishDate !== '') $data['date'] = strlen($publishDate) === 16 ? $publishDate . ':00' : $publishDate;
+            if ($authorId > 0) $data['author'] = $authorId;
+            if (in_array($commentStatus, ['open', 'closed'], true)) $data['comment_status'] = $commentStatus;
+            if ($sticky) $data['sticky'] = true;
+
+            if ($metaJson !== '') {
+                $decoded = json_decode($metaJson, true);
+                if (!is_array($decoded)) {
+                    $error = 'Custom Meta JSON is not valid JSON object.';
+                } else {
+                    $data['meta'] = $decoded;
+                }
+            }
+
+            if ($error === null && $acfJson !== '') {
+                $decoded = json_decode($acfJson, true);
+                if (!is_array($decoded)) {
+                    $error = 'ACF JSON is not valid JSON object.';
+                } else {
+                    $data['acf'] = $decoded;
+                }
+            }
+
+            if ($error === null) {
+                $result = $qwp->posts()->create($data);
+
+                if (QuickWP::isSuccess($result)) {
+                    $postId = QuickWP::getId($result);
+                    $postLink = QuickWP::getLink($result);
+
+                    if ($postLink) {
+                        $message = 'Post created: <a href="' . htmlspecialchars($postLink, ENT_QUOTES, 'UTF-8') . '" target="_blank">View Post</a> (ID: ' . (int) $postId . ')';
+                    } elseif ($postId) {
+                        $message = 'Post created. ID: ' . $postId;
+                    } else {
+                        $message = 'Post created successfully.';
+                    }
+                } else {
+                    $error = 'Error: ' . QuickWP::getError($result);
+                }
+            }
         }
     }
-    }
 }
+
+// Fetch authors list (graceful fallback if restricted)
+$authors = [];
+$usersResult = $qwp->users()->list(['per_page' => 50, '_fields' => 'id,name']);
+if (QuickWP::isSuccess($usersResult) && is_array($usersResult['json'])) {
+    $authors = $usersResult['json'];
+}
+
+$postTemplates = $qwp->templates()->getPostTemplates();
+$selectedTemplate = $_POST['template'] ?? '';
+$selectedStatus = $_POST['status'] ?? 'draft';
 
 $pageTitle = 'Create Post';
 $heading = 'Create Post';
 $activeNav = 'post';
-$extraHead = '<script src="assets/taxonomy-picker.js"></script>';
+$containerClass = 'wide';
+$extraHead = '<script src="assets/taxonomy-picker.js"></script><script src="assets/editor.js"></script>';
 require __DIR__ . '/partials/header.php';
 ?>
 
@@ -79,118 +120,148 @@ require __DIR__ . '/partials/header.php';
     <?php endif; ?>
 
     <?php if ($error): ?>
-        <div class="message error"><?= htmlspecialchars($error) ?></div>
+        <div class="message error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
     <form method="post">
         <?= CsrfProtection::field() ?>
         <?php if ($siteKey !== ''): ?>
-            <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">
+            <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
         <?php endif; ?>
 
-        <label for="title">Title *</label>
-        <input type="text" id="title" name="title" required value="<?= htmlspecialchars($_POST['title'] ?? '') ?>">
+        <div class="editor-layout">
+            <!-- Main Editorial Column -->
+            <div class="editor-main">
+                <label for="title">Title *</label>
+                <input type="text" id="title" name="title" required placeholder="Enter post title..." value="<?= htmlspecialchars($_POST['title'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
-        <label for="content">Content *</label>
-        <textarea id="content" name="content" required><?= htmlspecialchars($_POST['content'] ?? '') ?></textarea>
+                <label for="content">Content *</label>
+                <textarea id="content" name="content" required data-quickwp-editor><?= htmlspecialchars($_POST['content'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
 
-        <label for="excerpt">Excerpt</label>
-        <textarea id="excerpt" name="excerpt" style="min-height: 80px;"><?= htmlspecialchars($_POST['excerpt'] ?? '') ?></textarea>
+                <label for="excerpt">Excerpt</label>
+                <textarea id="excerpt" name="excerpt" style="min-height: 80px;"><?= htmlspecialchars($_POST['excerpt'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
 
-        <div class="row">
-            <div>
-                <label for="status">Status</label>
-                <select id="status" name="status">
-                    <option value="draft" <?= ($_POST['status'] ?? 'draft') === 'draft' ? 'selected' : '' ?>>Draft</option>
-                    <option value="publish" <?= ($_POST['status'] ?? '') === 'publish' ? 'selected' : '' ?>>Publish</option>
-                    <option value="pending" <?= ($_POST['status'] ?? '') === 'pending' ? 'selected' : '' ?>>Pending Review</option>
-                    <option value="private" <?= ($_POST['status'] ?? '') === 'private' ? 'selected' : '' ?>>Private</option>
-                </select>
-            </div>
-            <div>
-                <label for="slug">Slug (optional)</label>
-                <input type="text" id="slug" name="slug" value="<?= htmlspecialchars($_POST['slug'] ?? '') ?>">
-            </div>
-        </div>
-
-        <div class="row">
-            <div>
-                <label for="categories">Categories</label>
-                <div id="categories-picker" class="picker-container">
-                    <small class="picker-empty">Loading categories...</small>
+                <div class="row">
+                    <div>
+                        <label for="categories">Categories</label>
+                        <div id="categories-picker" class="picker-container">
+                            <small class="picker-empty">Loading categories...</small>
+                        </div>
+                        <input type="text" id="categories" name="categories" placeholder="IDs: 1, 2, 3" value="<?= htmlspecialchars($_POST['categories'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    </div>
+                    <div>
+                        <label for="tags">Tags</label>
+                        <div id="tags-picker" class="picker-container">
+                            <small class="picker-empty">Loading tags...</small>
+                        </div>
+                        <input type="text" id="tags" name="tags" placeholder="IDs: 4, 5, 6" value="<?= htmlspecialchars($_POST['tags'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    </div>
                 </div>
-                <input type="text" id="categories" name="categories" placeholder="e.g. 1, 5, 12" value="<?= htmlspecialchars($_POST['categories'] ?? '') ?>">
-                <p class="hint">Select above or enter comma-separated IDs</p>
-            </div>
-            <div>
-                <label for="tags">Tags</label>
-                <div id="tags-picker" class="picker-container">
-                    <small class="picker-empty">Loading tags...</small>
-                </div>
-                <input type="text" id="tags" name="tags" placeholder="e.g. 3, 7" value="<?= htmlspecialchars($_POST['tags'] ?? '') ?>">
-                <p class="hint">Select above or enter comma-separated IDs</p>
-            </div>
-        </div>
 
-        <div class="row">
-            <div>
-                <label for="featured_media">Featured Image (Media ID)</label>
-                <input type="number" id="featured_media" name="featured_media" min="0" value="<?= (int)($_POST['featured_media'] ?? 0) ?>">
-                <p class="hint">Enter media ID from <a href="quick-media.php<?= $siteSuffix ?>">Media Upload</a> or leave 0</p>
+                <details class="collapsible-card">
+                    <summary>Custom Fields (Meta &amp; ACF JSON)</summary>
+                    <div class="row" style="margin-top: 10px;">
+                        <div>
+                            <label for="meta_json">Post Meta (JSON object)</label>
+                            <textarea id="meta_json" name="meta_json" style="min-height: 90px; font-family: monospace;" placeholder='{"custom_key": "value"}'><?= htmlspecialchars($_POST['meta_json'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+                        <div>
+                            <label for="acf_json">ACF Fields (JSON object)</label>
+                            <textarea id="acf_json" name="acf_json" style="min-height: 90px; font-family: monospace;" placeholder='{"field_name": "value"}'><?= htmlspecialchars($_POST['acf_json'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+                    </div>
+                </details>
             </div>
-            <div>
-                <label for="template">Post Template</label>
-                <?php 
-                // Fetch templates dynamically from WordPress (with config fallback)
-                $postTemplates = $qwp->templates()->getPostTemplates();
-                $selectedTemplate = $_POST['template'] ?? '';
-                if (!empty($postTemplates)): ?>
-                    <select id="template" name="template">
-                        <?php foreach ($postTemplates as $file => $name): ?>
-                            <option value="<?= htmlspecialchars($file) ?>" <?= $selectedTemplate === $file ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($name) ?>
-                            </option>
+
+            <!-- Right Publish Sidebar -->
+            <aside class="editor-sidebar">
+                <div class="sidebar-card">
+                    <h3>Publish</h3>
+                    <label for="status">Status</label>
+                    <select id="status" name="status">
+                        <?php foreach (['draft' => 'Draft', 'publish' => 'Publish', 'future' => 'Scheduled (Future)', 'pending' => 'Pending Review', 'private' => 'Private'] as $val => $lbl): ?>
+                            <option value="<?= $val ?>" <?= $selectedStatus === $val ? 'selected' : '' ?>><?= $lbl ?></option>
                         <?php endforeach; ?>
-                        <option value="__custom__" <?= ($selectedTemplate !== '' && !isset($postTemplates[$selectedTemplate])) ? 'selected' : '' ?>>Custom...</option>
                     </select>
-                    <input type="text" id="template_custom" name="template_custom" placeholder="e.g. single-custom.php" 
-                           value="<?= ($selectedTemplate !== '' && !isset($postTemplates[$selectedTemplate])) ? htmlspecialchars($selectedTemplate) : '' ?>"
-                           style="margin-top: 6px; <?= ($selectedTemplate === '' || isset($postTemplates[$selectedTemplate])) ? 'display: none;' : '' ?>">
-                    <p class="hint">Post templates require theme support (WP 4.7+)</p>
-                <?php else: ?>
-                    <input type="text" id="template" name="template" placeholder="e.g. single-full.php" value="<?= htmlspecialchars($selectedTemplate) ?>">
-                    <p class="hint">Optional - requires theme support</p>
-                <?php endif; ?>
-            </div>
-        </div>
 
-        <button type="submit">Create Post</button>
+                    <label for="date">Publish / Schedule Date</label>
+                    <input type="datetime-local" id="date" name="date" value="<?= htmlspecialchars($_POST['date'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+
+                    <label for="slug">Slug</label>
+                    <input type="text" id="slug" name="slug" placeholder="optional-url-slug" value="<?= htmlspecialchars($_POST['slug'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+
+                    <?php if (!empty($authors)): ?>
+                        <label for="author">Author</label>
+                        <select id="author" name="author">
+                            <option value="0">— Default (Current User) —</option>
+                            <?php foreach ($authors as $a): ?>
+                                <option value="<?= (int) $a['id'] ?>" <?= ((int) ($_POST['author'] ?? 0) === (int) $a['id']) ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string) ($a['name'] ?? '#' . $a['id']), ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+
+                    <label for="comment_status">Comments</label>
+                    <select id="comment_status" name="comment_status">
+                        <option value="">Default</option>
+                        <option value="open" <?= (($_POST['comment_status'] ?? '') === 'open') ? 'selected' : '' ?>>Allow comments</option>
+                        <option value="closed" <?= (($_POST['comment_status'] ?? '') === 'closed') ? 'selected' : '' ?>>Disable comments</option>
+                    </select>
+
+                    <label class="checkbox-inline">
+                        <input type="checkbox" name="sticky" value="1" <?= !empty($_POST['sticky']) ? 'checked' : '' ?>>
+                        Pin as Sticky Post
+                    </label>
+
+                    <button type="submit" style="width: 100%; margin-top: 14px;">Create Post</button>
+                </div>
+
+                <div class="sidebar-card" data-featured-picker="featured_media">
+                    <h3>Featured Image</h3>
+                    <div class="featured-preview-box"></div>
+                    <input type="number" id="featured_media" name="featured_media" min="0" placeholder="Media ID (0 = none)" value="<?= htmlspecialchars($_POST['featured_media'] ?? '0', ENT_QUOTES, 'UTF-8') ?>">
+                    <div class="featured-actions">
+                        <button type="button" class="featured-choose-btn">Choose Media</button>
+                        <button type="button" class="featured-remove-btn">Remove</button>
+                    </div>
+                </div>
+
+                <div class="sidebar-card">
+                    <h3>Template</h3>
+                    <?php if (count($postTemplates) > 1): ?>
+                        <select id="template" name="template" onchange="toggleCustomTemplate(this)">
+                            <?php foreach ($postTemplates as $tplFile => $tplName): ?>
+                                <option value="<?= htmlspecialchars((string) $tplFile, ENT_QUOTES, 'UTF-8') ?>" <?= $selectedTemplate === (string) $tplFile ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string) $tplName, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
+                            <option value="__custom__" <?= $selectedTemplate === '__custom__' ? 'selected' : '' ?>>— Custom Template... —</option>
+                        </select>
+                        <input type="text" id="template_custom" name="template_custom" placeholder="e.g. single-custom.php"
+                               value="<?= htmlspecialchars($_POST['template_custom'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                               style="margin-top: 6px; <?= $selectedTemplate === '__custom__' ? '' : 'display: none;' ?>">
+                    <?php else: ?>
+                        <input type="text" id="template" name="template" placeholder="e.g. single-full-width.php" value="<?= htmlspecialchars($selectedTemplate, ENT_QUOTES, 'UTF-8') ?>">
+                    <?php endif; ?>
+                </div>
+            </aside>
+        </div>
     </form>
-</div>
 
 <script>
+function toggleCustomTemplate(select) {
+    var customInput = document.getElementById('template_custom');
+    if (customInput) {
+        customInput.style.display = select.value === '__custom__' ? 'block' : 'none';
+    }
+}
 TaxonomyPicker.init({
     categoriesEndpoint: <?= json_encode($config->getCategoriesEndpoint()) ?>,
     tagsEndpoint: <?= json_encode($config->getTagsEndpoint()) ?>
 });
-
-// Template dropdown toggle
-(function() {
-    const templateSelect = document.getElementById('template');
-    const templateCustom = document.getElementById('template_custom');
-    
-    if (templateSelect && templateSelect.tagName === 'SELECT' && templateCustom) {
-        templateSelect.addEventListener('change', function() {
-            if (this.value === '__custom__') {
-                templateCustom.style.display = '';
-                templateCustom.focus();
-            } else {
-                templateCustom.style.display = 'none';
-                templateCustom.value = '';
-            }
-        });
-    }
-})();
+QuickWPEditor.init({
+    siteKey: <?= json_encode($siteKey) ?>
+});
 </script>
-</body>
-</html>
+<?php require __DIR__ . '/partials/footer.php'; ?>
