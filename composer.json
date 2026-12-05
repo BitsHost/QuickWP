@@ -30,7 +30,8 @@
     }
   },
   "bin": [
-    "bin/quickwp"
+    "bin/quickwp",
+    "bin/quickwp-mcp"
   ],
   "scripts": {
     "analyse": "phpstan analyse src --level=8",
