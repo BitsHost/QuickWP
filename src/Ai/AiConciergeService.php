@@ -164,6 +164,164 @@ class AiConciergeService
     }
 
     /**
+     * Refine / edit an existing WordPress post or page using a natural-language instruction.
+     *
+     * @param string $type 'post' or 'page'
+     * @param int $itemId Existing WordPress item ID
+     * @param string $instruction Natural-language editing instruction (any language)
+     * @param array<string, mixed> $options Keys: language ('auto'|'ro'|'en'|...), save_mode ('draft_copy'|'update'|'preview')
+     * @return array<string, mixed>
+     */
+    public function refineExisting(string $type, int $itemId, string $instruction, array $options = []): array
+    {
+        $instruction = trim($instruction);
+        if ($itemId <= 0) {
+            return ['ok' => false, 'error' => 'Valid existing item ID is required.'];
+        }
+        if ($instruction === '') {
+            return ['ok' => false, 'error' => 'Editing instruction cannot be empty.'];
+        }
+
+        $config = $this->qwp->getConfig();
+        if (!$config->isAiConfigured()) {
+            return [
+                'ok' => false,
+                'error' => 'AI Concierge is not configured. Set ai_provider (gemini, openai, or ollama) and ai_api_key in quick-config.php.',
+            ];
+        }
+
+        $normalizedType = $type === 'page' ? 'page' : 'post';
+        $service = $normalizedType === 'page' ? $this->qwp->pages() : $this->qwp->posts();
+
+        // 1. Fetch existing WordPress item
+        $existingRes = $service->get($itemId);
+        if (!QuickWP::isSuccess($existingRes) || !is_array($existingRes['json'])) {
+            return [
+                'ok' => false,
+                'error' => 'Could not load existing ' . $normalizedType . ' #' . $itemId . ': ' . QuickWP::getError($existingRes),
+            ];
+        }
+
+        $existing = $existingRes['json'];
+        $origTitle = is_array($existing['title'] ?? null)
+            ? (string) ($existing['title']['raw'] ?? $existing['title']['rendered'] ?? '')
+            : (string) ($existing['title'] ?? '');
+        $origContent = is_array($existing['content'] ?? null)
+            ? (string) ($existing['content']['raw'] ?? $existing['content']['rendered'] ?? '')
+            : (string) ($existing['content'] ?? '');
+        $origExcerpt = is_array($existing['excerpt'] ?? null)
+            ? (string) ($existing['excerpt']['raw'] ?? $existing['excerpt']['rendered'] ?? '')
+            : (string) ($existing['excerpt'] ?? '');
+        $origSlug = (string) ($existing['slug'] ?? '');
+
+        $provider = $config->getAiProvider();
+        $model = $config->getAiModel();
+        $language = trim((string) ($options['language'] ?? 'auto'));
+        $saveMode = (string) ($options['save_mode'] ?? 'draft_copy');
+        if (!in_array($saveMode, ['draft_copy', 'update', 'preview'], true)) {
+            $saveMode = 'draft_copy';
+        }
+
+        // 2. Build refinement prompt
+        $langRule = ($language === '' || $language === 'auto')
+            ? 'Preserve the original article language unless the user explicitly asks to translate it.'
+            : "Write the refined article in language: {$language}.";
+
+        $systemPrompt = "You are QuickWP AI Concierge, an expert multilingual WordPress editor.\n"
+            . "Task: Edit and refine an existing WordPress {$normalizedType} strictly according to the user's instruction.\n"
+            . "{$langRule}\n"
+            . "Preserve valid HTML formatting and existing links unless asked to change them.\n"
+            . "Return ONLY a valid JSON object (no markdown commentary) with these exact keys:\n"
+            . '{"title":"string","slug":"url-friendly-slug","excerpt":"short summary","content_html":"clean semantic HTML","notes":"brief summary of edits made"}';
+
+        $userPrompt = "EDITING INSTRUCTION:\n{$instruction}\n\n"
+            . "--- EXISTING {$normalizedType} (#{$itemId}) ---\n"
+            . "Title: " . html_entity_decode(strip_tags($origTitle), ENT_QUOTES, 'UTF-8') . "\n"
+            . "Slug: {$origSlug}\n"
+            . "Excerpt: " . html_entity_decode(strip_tags($origExcerpt), ENT_QUOTES, 'UTF-8') . "\n"
+            . "Content HTML:\n{$origContent}";
+
+        // 3. Call configured AI provider
+        $rawResponse = match ($provider) {
+            'gemini' => $this->callGemini($systemPrompt, $userPrompt, $model, $config->getAiApiKey(), $config->getAiEndpoint()),
+            'openai' => $this->callOpenAi($systemPrompt, $userPrompt, $model, $config->getAiApiKey(), $config->getAiEndpoint()),
+            'ollama' => $this->callOllama($systemPrompt, $userPrompt, $model, $config->getAiEndpoint()),
+            default => ['ok' => false, 'text' => '', 'error' => "Unsupported AI provider: {$provider}"],
+        };
+
+        if (empty($rawResponse['ok'])) {
+            return [
+                'ok' => false,
+                'provider' => $provider,
+                'model' => $model,
+                'error' => (string) ($rawResponse['error'] ?? 'AI provider request failed.'),
+            ];
+        }
+
+        // 4. Parse refined JSON
+        $draft = $this->parseDraftJson($rawResponse['text']);
+        if ($draft === null) {
+            return [
+                'ok' => false,
+                'provider' => $provider,
+                'model' => $model,
+                'error' => 'AI response was not valid JSON with title and content_html.',
+                'raw_text' => $rawResponse['text'],
+            ];
+        }
+
+        $result = [
+            'ok' => true,
+            'provider' => $provider,
+            'model' => $model,
+            'type' => $normalizedType,
+            'save_mode' => $saveMode,
+            'source_id' => $itemId,
+            'draft' => $draft,
+            'id' => $itemId,
+            'link' => null,
+        ];
+
+        if ($saveMode === 'preview') {
+            return $result;
+        }
+
+        $wpPayload = [
+            'title' => $draft['title'],
+            'content' => $draft['content_html'],
+        ];
+        if ($draft['excerpt'] !== '') {
+            $wpPayload['excerpt'] = $draft['excerpt'];
+        }
+
+        if ($saveMode === 'draft_copy') {
+            $wpPayload['status'] = 'draft';
+            if ($draft['slug'] !== '') {
+                $wpPayload['slug'] = $draft['slug'] . '-draft';
+            }
+            $wpRes = $service->create($wpPayload);
+        } else {
+            // 'update' keeps existing status so a live post is not accidentally unpublished
+            $wpRes = $service->update($itemId, $wpPayload);
+        }
+
+        if (!QuickWP::isSuccess($wpRes)) {
+            return [
+                'ok' => false,
+                'provider' => $provider,
+                'model' => $model,
+                'draft' => $draft,
+                'error' => 'Refinement generated, but WordPress save failed: ' . QuickWP::getError($wpRes),
+            ];
+        }
+
+        $result['id'] = QuickWP::getId($wpRes) ?? $itemId;
+        $result['link'] = QuickWP::getLink($wpRes);
+
+        return $result;
+    }
+
+    /**
      * Extract structured draft JSON from LLM output (tolerates ```json code fences).
      *
      * @return array{title: string, slug: string, excerpt: string, content_html: string, category_ids: array<int, int>, tag_ids: array<int, int>, notes: string}|null
@@ -270,8 +428,18 @@ class AiConciergeService
      */
     private function callGemini(string $systemPrompt, string $userPrompt, string $model, string $apiKey, string $customEndpoint): array
     {
-        $base = $customEndpoint !== '' ? $customEndpoint : 'https://generativelanguage.googleapis.com/v1beta';
-        $url = $base . '/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
+        if ($customEndpoint !== '') {
+            $base = $customEndpoint;
+        } elseif (str_starts_with($apiKey, 'AQ.')) {
+            // Vertex AI Express Mode API keys use aiplatform.googleapis.com
+            $base = 'https://aiplatform.googleapis.com/v1/publishers/google';
+        } else {
+            // Standard Google AI Studio keys (AIza...)
+            $base = 'https://generativelanguage.googleapis.com/v1beta';
+        }
+
+        $cleanModel = str_starts_with($model, 'models/') ? substr($model, 7) : $model;
+        $url = $base . '/models/' . rawurlencode($cleanModel) . ':generateContent?key=' . rawurlencode($apiKey);
 
         $body = json_encode([
             'systemInstruction' => [
@@ -287,7 +455,7 @@ class AiConciergeService
 
         $res = $this->postJson($url, $body, ['Content-Type: application/json']);
         if (!$res['ok']) {
-            return ['ok' => false, 'text' => '', 'error' => $res['error'] ?? ('Gemini HTTP ' . $res['http_code'])];
+            return ['ok' => false, 'text' => '', 'error' => $this->extractProviderError('Gemini', $res)];
         }
 
         $json = json_decode($res['body'], true);
@@ -320,7 +488,7 @@ class AiConciergeService
             'Authorization: Bearer ' . $apiKey,
         ]);
         if (!$res['ok']) {
-            return ['ok' => false, 'text' => '', 'error' => $res['error'] ?? ('OpenAI HTTP ' . $res['http_code'])];
+            return ['ok' => false, 'text' => '', 'error' => $this->extractProviderError('OpenAI', $res)];
         }
 
         $json = json_decode($res['body'], true);
@@ -351,7 +519,7 @@ class AiConciergeService
 
         $res = $this->postJson($url, $body, ['Content-Type: application/json']);
         if (!$res['ok']) {
-            return ['ok' => false, 'text' => '', 'error' => $res['error'] ?? ('Ollama HTTP ' . $res['http_code'])];
+            return ['ok' => false, 'text' => '', 'error' => $this->extractProviderError('Ollama', $res)];
         }
 
         $json = json_decode($res['body'], true);
@@ -360,6 +528,31 @@ class AiConciergeService
         return $text !== ''
             ? ['ok' => true, 'text' => $text, 'error' => null]
             : ['ok' => false, 'text' => '', 'error' => 'Empty response from Ollama API.'];
+    }
+
+    /**
+     * Extract human-readable error message from a failed provider HTTP response.
+     *
+     * @param array{ok: bool, http_code: int, body: string, error: ?string} $res
+     */
+    private function extractProviderError(string $provider, array $res): string
+    {
+        if (!empty($res['error'])) {
+            return $provider . ': ' . $res['error'];
+        }
+
+        $prefix = $provider . ' HTTP ' . $res['http_code'];
+        $decoded = json_decode($res['body'], true);
+        if (is_array($decoded)) {
+            $msg = is_array($decoded['error'] ?? null)
+                ? (string) ($decoded['error']['message'] ?? '')
+                : (is_string($decoded['error'] ?? null) ? $decoded['error'] : (string) ($decoded['message'] ?? ''));
+            if ($msg !== '') {
+                return $prefix . ': ' . $msg;
+            }
+        }
+
+        return $prefix;
     }
 
     /**

@@ -194,7 +194,7 @@ $draft = $qwp->ai()->draftFromPrompt('Write a short summary in English about Qui
 | `webhook_secret` | string | `''` | Optional HMAC-SHA256 secret for `X-QuickWP-Signature` |
 | `ai_provider` | string | `''` | Optional AI Concierge provider: `gemini`, `openai`, `ollama` |
 | `ai_api_key` | string | `''` | Provider API key (not required for local Ollama) |
-| `ai_model` | string | provider default | Model override (`gemini-2.5-flash`, `gpt-4o-mini`, `llama3.2`) |
+| `ai_model` | string | provider default | Model override (`gemini-3.5-flash-lite`, `gpt-4o-mini`, `llama3.2`) |
 | `ai_endpoint` | string | `''` | Optional custom endpoint (e.g. `http://localhost:11434`) |
 
 ## 📖 Documentation
