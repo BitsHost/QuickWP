@@ -60,7 +60,7 @@ $bulkError = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['bulk_action']) && !empty($_POST['item_ids'])) {
     if (!CsrfProtection::validate()) {
-        $bulkError = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+        $bulkError = $t->get('common.csrf_error');
     } else {
     $bulkAction = $_POST['bulk_action'];
     $itemIds = array_map('intval', (array)$_POST['item_ids']);
@@ -115,16 +115,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['bulk_action']) && !e
 
 // Navigation links
 $navLinks = [
-    ['url' => 'index.php', 'label' => 'Home'],
-    ['url' => 'quick-post.php', 'label' => 'Post'],
-    ['url' => 'quick-page.php', 'label' => 'Page'],
-    ['url' => 'quick-media.php', 'label' => 'Media'],
-    ['url' => 'quick-cpt.php', 'label' => 'CPT'],
-    ['url' => 'quick-taxonomy.php', 'label' => 'Taxonomy'],
-    ['url' => 'quick-menus.php', 'label' => 'Menus'],
-    ['url' => 'quick-comments.php', 'label' => 'Comments'],
-    ['url' => 'quick-edit.php', 'label' => 'Edit'],
-    ['url' => 'quick-list.php', 'label' => 'Browse', 'active' => true],
+    ['url' => 'index.php', 'label' => $t->get('nav.home')],
+    ['url' => 'quick-post.php', 'label' => $t->get('nav.post')],
+    ['url' => 'quick-page.php', 'label' => $t->get('nav.page')],
+    ['url' => 'quick-media.php', 'label' => $t->get('nav.media')],
+    ['url' => 'quick-cpt.php', 'label' => $t->get('nav.cpt')],
+    ['url' => 'quick-taxonomy.php', 'label' => $t->get('nav.taxonomy')],
+    ['url' => 'quick-menus.php', 'label' => $t->get('nav.menus')],
+    ['url' => 'quick-comments.php', 'label' => $t->get('nav.comments')],
+    ['url' => 'quick-edit.php', 'label' => $t->get('nav.edit')],
+    ['url' => 'quick-list.php', 'label' => $t->get('nav.browse'), 'active' => true],
 ];
 
 // Build query string for pagination
@@ -135,10 +135,10 @@ function buildQueryString(array $params, string $siteKey): string {
     return '?' . http_build_query($params);
 }
 ?><!DOCTYPE html>
-<html lang="en">
+<html lang="<?= htmlspecialchars($locale, ENT_QUOTES, 'UTF-8') ?>">
 <head>
     <meta charset="UTF-8">
-    <title>Browse <?= ucfirst($itemType) ?>s - QuickWP</title>
+    <title><?= $t->e('browse.heading') ?> - QuickWP</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
         :root {
@@ -360,9 +360,23 @@ function buildQueryString(array $params, string $siteKey): string {
                 <?= htmlspecialchars($link['label']) ?>
             </a>
         <?php endforeach; ?>
+        <?php if (count($availableLocales) > 1): ?>
+            <span style="margin-left: auto; display: inline-flex; gap: 4px; align-items: center;">
+                <?php
+                $langParams = $_GET;
+                unset($langParams['lang']);
+                foreach ($availableLocales as $loc):
+                    $locUrl = '?' . http_build_query(array_merge($langParams, ['lang' => $loc]));
+                ?>
+                    <a href="<?= htmlspecialchars($locUrl, ENT_QUOTES, 'UTF-8') ?>" class="<?= $loc === $locale ? 'active' : '' ?>" style="padding: 4px 8px; font-size: 0.78rem;">
+                        <?= htmlspecialchars(strtoupper($loc), ENT_QUOTES, 'UTF-8') ?>
+                    </a>
+                <?php endforeach; ?>
+            </span>
+        <?php endif; ?>
     </nav>
 
-    <h1>Browse <?= ucfirst($itemType) ?>s</h1>
+    <h1><?= $t->e('browse.heading') ?></h1>
 
     <?php if ($error): ?>
         <div class="message error"><?= htmlspecialchars($error) ?></div>
@@ -383,32 +397,32 @@ function buildQueryString(array $params, string $siteKey): string {
         <?php endif; ?>
         
         <div>
-            <label for="type">Type</label><br>
+            <label for="type"><?= $t->e('edit.type') ?></label><br>
             <select name="type" id="type">
-                <option value="post" <?= $itemType === 'post' ? 'selected' : '' ?>>Posts</option>
-                <option value="page" <?= $itemType === 'page' ? 'selected' : '' ?>>Pages</option>
+                <option value="post" <?= $itemType === 'post' ? 'selected' : '' ?>><?= $t->e('nav.post') ?></option>
+                <option value="page" <?= $itemType === 'page' ? 'selected' : '' ?>><?= $t->e('nav.page') ?></option>
             </select>
         </div>
         
         <div>
-            <label for="status">Status</label><br>
+            <label for="status"><?= $t->e('common.status') ?></label><br>
             <select name="status" id="status">
-                <option value="any" <?= $status === 'any' ? 'selected' : '' ?>>All</option>
-                <option value="publish" <?= $status === 'publish' ? 'selected' : '' ?>>Published</option>
-                <option value="draft" <?= $status === 'draft' ? 'selected' : '' ?>>Draft</option>
-                <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
-                <option value="private" <?= $status === 'private' ? 'selected' : '' ?>>Private</option>
-                <option value="trash" <?= $status === 'trash' ? 'selected' : '' ?>>Trash</option>
+                <option value="any" <?= $status === 'any' ? 'selected' : '' ?>><?= $t->e('status.all') ?></option>
+                <option value="publish" <?= $status === 'publish' ? 'selected' : '' ?>><?= $t->e('status.published') ?></option>
+                <option value="draft" <?= $status === 'draft' ? 'selected' : '' ?>><?= $t->e('status.draft') ?></option>
+                <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>><?= $t->e('status.pending') ?></option>
+                <option value="private" <?= $status === 'private' ? 'selected' : '' ?>><?= $t->e('status.private') ?></option>
+                <option value="trash" <?= $status === 'trash' ? 'selected' : '' ?>><?= $t->e('comments.trash') ?></option>
             </select>
         </div>
         
         <div>
-            <label for="search">Search</label><br>
-            <input type="text" name="search" id="search" value="<?= htmlspecialchars($search) ?>" placeholder="Search...">
+            <label for="search"><?= $t->e('common.search') ?></label><br>
+            <input type="text" name="search" id="search" value="<?= htmlspecialchars($search) ?>" placeholder="<?= $t->e('common.search') ?>...">
         </div>
         
         <div style="display: flex; align-items: flex-end;">
-            <button type="submit">Filter</button>
+            <button type="submit"><?= $t->e('common.filter') ?></button>
         </div>
     </form>
 
@@ -422,14 +436,14 @@ function buildQueryString(array $params, string $siteKey): string {
             <!-- Bulk Actions Bar -->
             <div class="bulk-actions">
                 <select name="bulk_action" id="bulk_action">
-                    <option value="">Bulk Actions</option>
-                    <option value="publish">Publish</option>
-                    <option value="draft">Set to Draft</option>
-                    <option value="trash">Move to Trash</option>
-                    <option value="delete">Delete Permanently</option>
+                    <option value=""><?= $t->e('browse.bulk_actions') ?></option>
+                    <option value="publish"><?= $t->e('status.publish') ?></option>
+                    <option value="draft"><?= $t->e('browse.set_draft') ?></option>
+                    <option value="trash"><?= $t->e('browse.move_trash') ?></option>
+                    <option value="delete"><?= $t->e('browse.delete_permanent') ?></option>
                 </select>
-                <button type="submit" onclick="return confirmBulkAction()">Apply</button>
-                <span class="selected-count"><span id="selected-count">0</span> selected</span>
+                <button type="submit" onclick="return confirmBulkAction()"><?= $t->e('browse.apply') ?></button>
+                <span class="selected-count"><span id="selected-count">0</span> <?= $t->e('browse.selected') ?></span>
             </div>
             
             <table class="items-table">
@@ -437,10 +451,10 @@ function buildQueryString(array $params, string $siteKey): string {
                     <tr>
                         <th class="checkbox-cell"><input type="checkbox" id="select-all" onclick="toggleAll(this)"></th>
                         <th>ID</th>
-                        <th>Title</th>
-                        <th>Status</th>
-                        <th class="hide-mobile">Date</th>
-                        <th>Actions</th>
+                        <th><?= $t->e('common.title') ?></th>
+                        <th><?= $t->e('common.status') ?></th>
+                        <th class="hide-mobile"><?= $t->e('browse.date_col') ?></th>
+                        <th><?= $t->e('browse.actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -475,9 +489,9 @@ function buildQueryString(array $params, string $siteKey): string {
                                 ?>
                             </td>
                             <td class="actions">
-                                <a href="quick-edit.php?action=load&item_type=<?= $itemType ?>&item_id=<?= (int)$item['id'] ?><?= $siteParam ?>">Edit</a>
+                                <a href="quick-edit.php?action=load&item_type=<?= $itemType ?>&item_id=<?= (int)$item['id'] ?><?= $siteParam ?>"><?= $t->e('nav.edit') ?></a>
                                 <?php if (!empty($item['link'])): ?>
-                                    <a href="<?= htmlspecialchars($item['link']) ?>" target="_blank" class="view">View</a>
+                                    <a href="<?= htmlspecialchars($item['link']) ?>" target="_blank" class="view"><?= $t->e('media.view') ?></a>
                                 <?php endif; ?>
                             </td>
                         </tr>

@@ -14,7 +14,7 @@ $selectedMenuId = (int) ($_POST['menu_id'] ?? $_GET['menu_id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CsrfProtection::validate()) {
-        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+        $error = $t->get('common.csrf_error');
     } else {
         $action = $_POST['action'] ?? '';
 
@@ -89,8 +89,8 @@ if ($selectedMenuId > 0) {
     }
 }
 
-$pageTitle = 'Menus';
-$heading = 'Manage Navigation Menus';
+$pageTitle = $t->get('nav.menus');
+$heading = $t->get('menus.heading');
 $activeNav = 'menus';
 $containerClass = 'wide';
 require __DIR__ . '/partials/header.php';
@@ -106,13 +106,13 @@ require __DIR__ . '/partials/header.php';
 
     <div class="grid-2">
         <div class="form-card">
-            <h2>Select Menu</h2>
+            <h2><?= $t->e('menus.select_menu') ?></h2>
             <?php if (!empty($menus)): ?>
                 <form method="get">
                     <?php if ($siteKey !== ''): ?>
                         <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
                     <?php endif; ?>
-                    <label for="menu_id">Navigation Menu</label>
+                    <label for="menu_id"><?= $t->e('menus.nav_menu') ?></label>
                     <select id="menu_id" name="menu_id" onchange="this.form.submit()">
                         <?php foreach ($menus as $menu): ?>
                             <option value="<?= (int) $menu['id'] ?>" <?= ((int) $menu['id'] === $selectedMenuId) ? 'selected' : '' ?>>
@@ -122,30 +122,30 @@ require __DIR__ . '/partials/header.php';
                     </select>
                 </form>
             <?php else: ?>
-                <p class="hint">No menus found yet.</p>
+                <p class="hint"><?= $t->e('menus.no_menus') ?></p>
             <?php endif; ?>
         </div>
 
         <div class="form-card">
-            <h2>Create New Menu</h2>
+            <h2><?= $t->e('menus.create_menu') ?></h2>
             <form method="post">
                 <?= CsrfProtection::field() ?>
                 <input type="hidden" name="action" value="create_menu">
                 <?php if ($siteKey !== ''): ?>
                     <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
                 <?php endif; ?>
-                <label for="menu_name">Menu Name *</label>
+                <label for="menu_name"><?= $t->e('menus.menu_name') ?></label>
                 <input type="text" id="menu_name" name="menu_name" required placeholder="e.g. Main Navigation">
-                <label for="menu_slug">Slug (optional)</label>
+                <label for="menu_slug"><?= $t->e('menus.slug_optional') ?></label>
                 <input type="text" id="menu_slug" name="menu_slug" placeholder="main-navigation">
-                <button type="submit">Create Menu</button>
+                <button type="submit"><?= $t->e('menus.create_btn') ?></button>
             </form>
         </div>
     </div>
 
     <?php if ($selectedMenuId > 0): ?>
         <div class="form-card" style="margin-top: 20px;">
-            <h2>Add Custom Link Item (Menu #<?= $selectedMenuId ?>)</h2>
+            <h2><?= $t->e('menus.add_item') ?> (#<?= $selectedMenuId ?>)</h2>
             <form method="post">
                 <?= CsrfProtection::field() ?>
                 <input type="hidden" name="action" value="add_item">
@@ -155,7 +155,7 @@ require __DIR__ . '/partials/header.php';
                 <?php endif; ?>
                 <div class="row">
                     <div>
-                        <label for="item_title">Title *</label>
+                        <label for="item_title"><?= $t->e('common.title') ?> *</label>
                         <input type="text" id="item_title" name="item_title" required placeholder="e.g. Documentation">
                     </div>
                     <div>
@@ -165,34 +165,34 @@ require __DIR__ . '/partials/header.php';
                 </div>
                 <div class="row">
                     <div>
-                        <label for="menu_order">Order</label>
+                        <label for="menu_order"><?= $t->e('menus.order') ?></label>
                         <input type="number" id="menu_order" name="menu_order" value="0" min="0">
                     </div>
                     <div>
-                        <label for="target">Target</label>
+                        <label for="target"><?= $t->e('menus.target') ?></label>
                         <select id="target" name="target">
-                            <option value="">Same tab</option>
-                            <option value="_blank">New tab (_blank)</option>
+                            <option value=""><?= $t->e('menus.same_tab') ?></option>
+                            <option value="_blank"><?= $t->e('menus.new_tab') ?></option>
                         </select>
                     </div>
                 </div>
-                <button type="submit">Add Item</button>
+                <button type="submit"><?= $t->e('menus.add_item_btn') ?></button>
             </form>
         </div>
 
         <div style="margin-top: 20px;">
-            <h2>Menu Items (<?= count($menuItems) ?>)</h2>
+            <h2><?= $t->e('menus.items_heading') ?> (<?= count($menuItems) ?>)</h2>
             <?php if (empty($menuItems)): ?>
-                <p class="hint">No items in this menu.</p>
+                <p class="hint"><?= $t->e('menus.no_items') ?></p>
             <?php else: ?>
                 <table style="width: 100%; border-collapse: collapse; margin-top: 8px;">
                     <thead>
                         <tr style="border-bottom: 2px solid var(--border); text-align: left;">
                             <th style="padding: 8px;">ID</th>
-                            <th style="padding: 8px;">Title</th>
+                            <th style="padding: 8px;"><?= $t->e('common.title') ?></th>
                             <th style="padding: 8px;">URL</th>
-                            <th style="padding: 8px;">Order</th>
-                            <th style="padding: 8px;">Action</th>
+                            <th style="padding: 8px;"><?= $t->e('menus.order') ?></th>
+                            <th style="padding: 8px;"><?= $t->e('menus.action') ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -212,7 +212,7 @@ require __DIR__ . '/partials/header.php';
                                         <?php if ($siteKey !== ''): ?>
                                             <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
                                         <?php endif; ?>
-                                        <button type="submit" style="margin: 0; padding: 4px 10px; background: var(--error); font-size: 0.8rem;">Delete</button>
+                                        <button type="submit" style="margin: 0; padding: 4px 10px; background: var(--error); font-size: 0.8rem;"><?= $t->e('common.delete') ?></button>
                                     </form>
                                 </td>
                             </tr>

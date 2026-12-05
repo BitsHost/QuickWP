@@ -18,7 +18,7 @@ $perPage = 20;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CsrfProtection::validate()) {
-        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+        $error = $t->get('common.csrf_error');
     } else {
         $action = $_POST['action'] ?? '';
         $commentId = (int) ($_POST['comment_id'] ?? 0);
@@ -60,8 +60,8 @@ if (QuickWP::isSuccess($listResult) && is_array($listResult['json'])) {
     $error = 'Could not load comments: ' . QuickWP::getError($listResult);
 }
 
-$pageTitle = 'Comments';
-$heading = 'Moderate Comments';
+$pageTitle = $t->get('nav.comments');
+$heading = $t->get('comments.heading');
 $activeNav = 'comments';
 $containerClass = 'wide';
 require __DIR__ . '/partials/header.php';
@@ -80,23 +80,23 @@ require __DIR__ . '/partials/header.php';
             <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
         <?php endif; ?>
         <div class="filter-group">
-            <label for="status">Status</label>
+            <label for="status"><?= $t->e('common.status') ?></label>
             <select id="status" name="status">
-                <?php foreach (['hold' => 'Pending', 'approve' => 'Approved', 'spam' => 'Spam', 'all' => 'All'] as $val => $lbl): ?>
-                    <option value="<?= $val ?>" <?= $status === $val ? 'selected' : '' ?>><?= $lbl ?></option>
+                <?php foreach (['hold' => $t->get('status.pending'), 'approve' => $t->get('status.approved'), 'spam' => $t->get('status.spam'), 'all' => $t->get('status.all')] as $val => $lbl): ?>
+                    <option value="<?= $val ?>" <?= $status === $val ? 'selected' : '' ?>><?= htmlspecialchars($lbl, ENT_QUOTES, 'UTF-8') ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
         <div class="filter-group">
-            <label for="search">Search</label>
-            <input type="search" id="search" name="search" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>" placeholder="Search comments...">
+            <label for="search"><?= $t->e('common.search') ?></label>
+            <input type="search" id="search" name="search" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>" placeholder="<?= $t->e('common.search') ?>...">
         </div>
-        <button type="submit">Filter</button>
+        <button type="submit"><?= $t->e('common.filter') ?></button>
     </form>
 
     <?php if (empty($comments)): ?>
         <div class="empty-state">
-            <p>No comments found for the selected filter.</p>
+            <p><?= $t->e('comments.no_comments') ?></p>
         </div>
     <?php else: ?>
         <?php foreach ($comments as $comment): ?>
@@ -121,7 +121,7 @@ require __DIR__ . '/partials/header.php';
                 </div>
                 <p style="margin: 10px 0;"><?= nl2br(htmlspecialchars(trim($cContent), ENT_QUOTES, 'UTF-8')) ?></p>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <?php foreach (['approve' => 'Approve', 'unapprove' => 'Hold', 'spam' => 'Spam', 'delete' => 'Trash'] as $act => $btnLabel): ?>
+                    <?php foreach (['approve' => $t->get('comments.approve'), 'unapprove' => $t->get('comments.hold'), 'spam' => $t->get('comments.spam'), 'delete' => $t->get('comments.trash')] as $act => $btnLabel): ?>
                         <form method="post" style="display: inline;">
                             <?= CsrfProtection::field() ?>
                             <input type="hidden" name="action" value="<?= $act ?>">

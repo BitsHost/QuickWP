@@ -14,7 +14,7 @@ $error = null;
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CsrfProtection::validate()) {
-        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+        $error = $t->get('common.csrf_error');
     } else {
     $cptSlug = trim($_POST['cpt_slug'] ?? $config->getDefaultCptSlug());
     $customEndpoint = trim($_POST['cpt_endpoint'] ?? '');
@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($cptSlug === '') {
         $error = 'CPT slug is required.';
     } elseif ($title === '' || $content === '') {
-        $error = 'Title and Content are required.';
+        $error = $t->get('common.title_content_required');
     } else {
         $data = [
             'title' => $title,
@@ -67,8 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Custom Post Type';
-$heading = 'Create Custom Post Type Item';
+$pageTitle = $t->get('dashboard.cpt');
+$heading = $t->get('cpt.heading');
 $activeNav = 'cpt';
 $extraHead = '<script src="assets/taxonomy-picker.js"></script>';
 require __DIR__ . '/partials/header.php';
@@ -91,67 +91,67 @@ require __DIR__ . '/partials/header.php';
         <div class="cpt-section" style="margin-top: 0; padding-top: 0; border-top: none;">
             <div class="row">
                 <div>
-                    <label for="cpt_slug">CPT Slug *</label>
+                    <label for="cpt_slug"><?= $t->e('cpt.slug_label') ?></label>
                     <input type="text" id="cpt_slug" name="cpt_slug" required 
                            placeholder="e.g. product, portfolio, event"
                            value="<?= htmlspecialchars($_POST['cpt_slug'] ?? $config->getDefaultCptSlug()) ?>">
-                    <p class="hint">The REST API slug for the custom post type</p>
+                    <p class="hint"><?= $t->e('cpt.slug_hint') ?></p>
                 </div>
                 <div>
-                    <label for="cpt_endpoint">Custom Endpoint (optional)</label>
+                    <label for="cpt_endpoint"><?= $t->e('cpt.endpoint_label') ?></label>
                     <input type="text" id="cpt_endpoint" name="cpt_endpoint" 
-                           placeholder="Full URL if different from derived"
+                           placeholder="https://..."
                            value="<?= htmlspecialchars($_POST['cpt_endpoint'] ?? '') ?>">
-                    <p class="hint">Override the auto-derived endpoint</p>
+                    <p class="hint"><?= $t->e('cpt.endpoint_hint') ?></p>
                 </div>
             </div>
         </div>
 
-        <label for="title">Title *</label>
+        <label for="title"><?= $t->e('common.title') ?> *</label>
         <input type="text" id="title" name="title" required value="<?= htmlspecialchars($_POST['title'] ?? '') ?>">
 
-        <label for="content">Content *</label>
+        <label for="content"><?= $t->e('common.content') ?> *</label>
         <textarea id="content" name="content" required><?= htmlspecialchars($_POST['content'] ?? '') ?></textarea>
 
-        <label for="excerpt">Excerpt</label>
+        <label for="excerpt"><?= $t->e('common.excerpt') ?></label>
         <textarea id="excerpt" name="excerpt" style="min-height: 80px;"><?= htmlspecialchars($_POST['excerpt'] ?? '') ?></textarea>
 
         <div class="row">
             <div>
-                <label for="status">Status</label>
+                <label for="status"><?= $t->e('common.status') ?></label>
                 <select id="status" name="status">
-                    <option value="draft" <?= ($_POST['status'] ?? 'draft') === 'draft' ? 'selected' : '' ?>>Draft</option>
-                    <option value="publish" <?= ($_POST['status'] ?? '') === 'publish' ? 'selected' : '' ?>>Publish</option>
-                    <option value="pending" <?= ($_POST['status'] ?? '') === 'pending' ? 'selected' : '' ?>>Pending Review</option>
-                    <option value="private" <?= ($_POST['status'] ?? '') === 'private' ? 'selected' : '' ?>>Private</option>
+                    <option value="draft" <?= ($_POST['status'] ?? 'draft') === 'draft' ? 'selected' : '' ?>><?= $t->e('status.draft') ?></option>
+                    <option value="publish" <?= ($_POST['status'] ?? '') === 'publish' ? 'selected' : '' ?>><?= $t->e('status.publish') ?></option>
+                    <option value="pending" <?= ($_POST['status'] ?? '') === 'pending' ? 'selected' : '' ?>><?= $t->e('status.pending') ?></option>
+                    <option value="private" <?= ($_POST['status'] ?? '') === 'private' ? 'selected' : '' ?>><?= $t->e('status.private') ?></option>
                 </select>
             </div>
             <div>
-                <label for="slug">Slug (optional)</label>
+                <label for="slug"><?= $t->e('common.slug') ?></label>
                 <input type="text" id="slug" name="slug" value="<?= htmlspecialchars($_POST['slug'] ?? '') ?>">
             </div>
         </div>
 
         <div class="row">
             <div>
-                <label for="categories">Categories</label>
+                <label for="categories"><?= $t->e('common.categories') ?></label>
                 <div id="categories-picker" class="picker-container">
-                    <small class="picker-empty">Loading categories...</small>
+                    <small class="picker-empty">Loading...</small>
                 </div>
                 <input type="text" id="categories" name="categories" placeholder="e.g. 1, 5, 12" value="<?= htmlspecialchars($_POST['categories'] ?? '') ?>">
-                <p class="hint">If CPT supports categories</p>
+                <p class="hint"><?= $t->e('cpt.cats_hint') ?></p>
             </div>
             <div>
-                <label for="tags">Tags</label>
+                <label for="tags"><?= $t->e('common.tags') ?></label>
                 <div id="tags-picker" class="picker-container">
-                    <small class="picker-empty">Loading tags...</small>
+                    <small class="picker-empty">Loading...</small>
                 </div>
                 <input type="text" id="tags" name="tags" placeholder="e.g. 3, 7" value="<?= htmlspecialchars($_POST['tags'] ?? '') ?>">
-                <p class="hint">If CPT supports tags</p>
+                <p class="hint"><?= $t->e('cpt.tags_hint') ?></p>
             </div>
         </div>
 
-        <button type="submit">Create CPT Item</button>
+        <button type="submit"><?= $t->e('cpt.submit') ?></button>
     </form>
 </div>
 
