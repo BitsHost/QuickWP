@@ -28,6 +28,8 @@ class SiteConfig extends Config
     public const KEY_CPT_DEFAULT_SLUG = 'cpt_default_slug';
     public const KEY_PAGE_TEMPLATES = 'page_templates';
     public const KEY_POST_TEMPLATES = 'post_templates';
+    public const KEY_WEBHOOKS = 'webhooks';
+    public const KEY_WEBHOOK_SECRET = 'webhook_secret';
 
     /**
      * Get posts endpoint URL.
@@ -280,5 +282,24 @@ class SiteConfig extends Config
     public function getPostTemplates(): array
     {
         return $this->get(self::KEY_POST_TEMPLATES, []);
+    }
+
+    /**
+     * Get outbound webhook map (event => URL or list of URLs).
+     *
+     * @return array<string, string|array<int, string>>
+     */
+    public function getWebhooks(): array
+    {
+        $hooks = $this->get(self::KEY_WEBHOOKS, []);
+        return is_array($hooks) ? $hooks : [];
+    }
+
+    /**
+     * Get optional HMAC secret for signing outbound webhooks.
+     */
+    public function getWebhookSecret(): string
+    {
+        return (string) $this->get(self::KEY_WEBHOOK_SECRET, '');
     }
 }

@@ -29,6 +29,9 @@
       "QuickWP\\": "src/"
     }
   },
+  "bin": [
+    "bin/quickwp"
+  ],
   "scripts": {
     "analyse": "phpstan analyse src --level=8",
     "test": "phpunit"
