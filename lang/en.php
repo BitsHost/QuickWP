@@ -14,6 +14,7 @@ return [
     'nav.menus' => 'Menus',
     'nav.comments' => 'Comments',
     'nav.edit' => 'Edit',
+    'nav.drafts' => 'Drafts',
     'nav.browse' => 'Browse',
 
     // Common
@@ -188,6 +189,15 @@ return [
     'browse.actions' => 'Actions',
     'browse.date_col' => 'Date',
     'browse.no_items' => 'No items found.',
+
+    // Drafts Workflow
+    'drafts.heading' => 'Recent Drafts',
+    'drafts.search_placeholder' => 'Filter drafts by title...',
+    'drafts.empty' => 'No drafts found.',
+    'drafts.publish_now' => 'Publish',
+    'drafts.confirm_publish' => 'Publish this draft now?',
+    'drafts.published_msg' => 'Published successfully',
+    'drafts.view_all' => 'View all drafts →',
 
     // Editor JS
     'editor.write' => 'Write',

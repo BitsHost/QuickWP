@@ -113,6 +113,7 @@ if ($health['ok']) {
 - **401 Unauthorized**: Verify username, Application Password (spaces are fine), and ensure your web server passes the `Authorization` header to PHP.
 - **403 Forbidden**: Check user role capabilities or security plugins blocking REST endpoints.
 - **404 Not Found**: Verify pretty permalinks or switch endpoints to `?rest_route=/wp/v2/posts`.
+- **Drafts, search, or status filters ignored (`status=draft` returns published posts)**: Check your WordPress `.htaccess` for custom `RewriteRule` rules above `# BEGIN WordPress` (such as `RewriteRule ^(.*)$ index.php?/$1 [L]` without `[QSA]`), which strip query strings (`?status=draft&search=...`) before WordPress sees them. Also ensure LiteSpeed/page cache is not caching `/wp-json/` responses.
 - **SSL errors on localhost**: Set `'verify_ssl' => false` only for local dev sites.
 
 ## Next Steps

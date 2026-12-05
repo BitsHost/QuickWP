@@ -180,14 +180,20 @@ if (QuickWP::isSuccess($usersResult) && is_array($usersResult['json'])) {
     $authors = $usersResult['json'];
 }
 
-// Fetch selectable items for the active type (with optional title search)
+// Fetch selectable items for the active type (with optional status & title search)
 $pickerSearch = trim((string) ($_GET['q'] ?? ''));
+$pickerStatus = trim((string) ($_GET['filter_status'] ?? 'any'));
+$allowedPickerStatuses = ['any', 'draft', 'publish', 'future', 'pending', 'private'];
+if (!in_array($pickerStatus, $allowedPickerStatuses, true)) {
+    $pickerStatus = 'any';
+}
 $pickerItems = [];
 $pickerError = null;
 if ($itemType === 'post' || $itemType === 'page' || ($itemType === 'cpt' && $cptSlug !== '')) {
     $pickerParams = [
         'per_page' => 100,
-        'status' => 'any',
+        'status' => $pickerStatus,
+        'context' => 'edit',
         '_fields' => 'id,title,status',
     ];
     if ($pickerSearch !== '') {
@@ -199,6 +205,12 @@ if ($itemType === 'post' || $itemType === 'page' || ($itemType === 'cpt' && $cpt
         : $pickerSvc['service']->list($pickerParams);
     if (QuickWP::isSuccess($pickerRes) && is_array($pickerRes['json'])) {
         $pickerItems = $pickerRes['json'];
+        if ($pickerStatus !== 'any') {
+            $pickerItems = array_values(array_filter(
+                $pickerItems,
+                static fn (array $item): bool => (string) ($item['status'] ?? '') === $pickerStatus
+            ));
+        }
     } else {
         $pickerError = 'Could not load list: ' . QuickWP::getError($pickerRes);
     }
@@ -237,6 +249,17 @@ require __DIR__ . '/partials/header.php';
                     <option value="post" <?= $itemType === 'post' ? 'selected' : '' ?>><?= $t->e('nav.post') ?></option>
                     <option value="page" <?= $itemType === 'page' ? 'selected' : '' ?>><?= $t->e('nav.page') ?></option>
                     <option value="cpt" <?= $itemType === 'cpt' ? 'selected' : '' ?>><?= $t->e('dashboard.cpt') ?></option>
+                </select>
+            </div>
+            <div class="filter-group" style="max-width: 145px;">
+                <label for="filter_status"><?= $t->e('common.status') ?></label>
+                <select id="filter_status" name="filter_status" onchange="handleStatusFilterChange()">
+                    <option value="any" <?= $pickerStatus === 'any' ? 'selected' : '' ?>><?= $t->e('status.all') ?></option>
+                    <option value="draft" <?= $pickerStatus === 'draft' ? 'selected' : '' ?>><?= $t->e('status.draft') ?></option>
+                    <option value="publish" <?= $pickerStatus === 'publish' ? 'selected' : '' ?>><?= $t->e('status.published') ?></option>
+                    <option value="future" <?= $pickerStatus === 'future' ? 'selected' : '' ?>><?= $t->e('status.future') ?></option>
+                    <option value="pending" <?= $pickerStatus === 'pending' ? 'selected' : '' ?>><?= $t->e('status.pending') ?></option>
+                    <option value="private" <?= $pickerStatus === 'private' ? 'selected' : '' ?>><?= $t->e('status.private') ?></option>
                 </select>
             </div>
             <div class="filter-group" id="cpt_slug_wrap" style="max-width: 160px; <?= $itemType === 'cpt' ? '' : 'display:none;' ?>">
@@ -490,6 +513,12 @@ require __DIR__ . '/partials/header.php';
     <?php endif; ?>
 
 <script>
+function handleStatusFilterChange() {
+    var idInput = document.getElementById('item_id');
+    if (idInput) idInput.value = '';
+    var form = document.getElementById('load-item-form');
+    if (form) form.submit();
+}
 function handleTypeChange(val) {
     var wrap = document.getElementById('cpt_slug_wrap');
     if (wrap) wrap.style.display = val === 'cpt' ? 'block' : 'none';

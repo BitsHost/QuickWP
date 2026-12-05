@@ -31,6 +31,7 @@ $navItems = [
     'menus'    => ['url' => 'quick-menus.php', 'label' => $t->get('nav.menus')],
     'comments' => ['url' => 'quick-comments.php', 'label' => $t->get('nav.comments')],
     'edit'     => ['url' => 'quick-edit.php', 'label' => $t->get('nav.edit')],
+    'drafts'   => ['url' => 'quick-list.php?status=draft', 'label' => $t->get('nav.drafts')],
     'list'     => ['url' => 'quick-list.php', 'label' => $t->get('nav.browse')],
 ];
 
@@ -72,7 +73,12 @@ $currentScript = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
     <?php if ($showNav): ?>
         <nav class="nav">
             <?php foreach ($navItems as $key => $item): ?>
-                <a href="<?= $item['url'] . $siteSuffix ?>"<?= $activeNav === $key ? ' class="active"' : '' ?>>
+                <?php
+                $navHref = strpos($item['url'], '?') !== false
+                    ? $item['url'] . ($siteParam ?? '')
+                    : $item['url'] . $siteSuffix;
+                ?>
+                <a href="<?= htmlspecialchars($navHref, ENT_QUOTES, 'UTF-8') ?>"<?= $activeNav === $key ? ' class="active"' : '' ?>>
                     <?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>
                 </a>
             <?php endforeach; ?>

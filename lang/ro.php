@@ -14,6 +14,7 @@ return [
     'nav.menus' => 'Meniuri',
     'nav.comments' => 'Comentarii',
     'nav.edit' => 'Editează',
+    'nav.drafts' => 'Ciorne',
     'nav.browse' => 'Listă',
 
     // Common
@@ -188,6 +189,15 @@ return [
     'browse.actions' => 'Acțiuni',
     'browse.date_col' => 'Dată',
     'browse.no_items' => 'Nu s-au găsit elemente.',
+
+    // Drafts Workflow
+    'drafts.heading' => 'Ciorne recente (Drafts)',
+    'drafts.search_placeholder' => 'Caută în ciorne după titlu...',
+    'drafts.empty' => 'Nu există ciorne momentan.',
+    'drafts.publish_now' => 'Publică',
+    'drafts.confirm_publish' => 'Publici această ciornă acum?',
+    'drafts.published_msg' => 'Publicat cu succes',
+    'drafts.view_all' => 'Vezi toate ciornele →',
 
     // Editor JS
     'editor.write' => 'Scrie',

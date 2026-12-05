@@ -57,17 +57,108 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'ai_co
     }
 }
 
-// Fetch recent posts & pages for the AI "Edit Existing" dropdown (only when AI is configured)
-$recentPosts = [];
-$recentPages = [];
-if ($aiConfigured) {
-    $postsRes = $qwp->posts()->list(['per_page' => 25, 'status' => 'any', '_fields' => 'id,title,status']);
-    if (\QuickWP\QuickWP::isSuccess($postsRes) && is_array($postsRes['json'])) {
-        $recentPosts = $postsRes['json'];
+// Handle 1-click Publish Draft action
+$draftMessage = null;
+$draftError = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'quick_publish') {
+    if (!CsrfProtection::validate()) {
+        $draftError = $t->get('common.csrf_error');
+    } else {
+        $pubType = ($_POST['item_type'] ?? 'post') === 'page' ? 'page' : 'post';
+        $pubId = (int) ($_POST['item_id'] ?? 0);
+        if ($pubId > 0) {
+            $pubSvc = $pubType === 'page' ? $qwp->pages() : $qwp->posts();
+            $pubRes = $pubSvc->update($pubId, ['status' => 'publish']);
+            if (\QuickWP\QuickWP::isSuccess($pubRes)) {
+                $pubLink = \QuickWP\QuickWP::getLink($pubRes);
+                $pubTitle = is_array($pubRes['json']['title'] ?? null)
+                    ? ($pubRes['json']['title']['rendered'] ?? '#' . $pubId)
+                    : (string) ($pubRes['json']['title'] ?? '#' . $pubId);
+                $qwp->webhooks()->dispatch($pubType . '.published', [
+                    'id' => $pubId,
+                    'title' => html_entity_decode(strip_tags((string) $pubTitle), ENT_QUOTES, 'UTF-8'),
+                    'link' => $pubLink,
+                    'site' => $siteKey,
+                ]);
+                $draftMessage = $t->get('drafts.published_msg') . ' #' . $pubId . ($pubLink ? ' — <a href="' . htmlspecialchars($pubLink, ENT_QUOTES, 'UTF-8') . '" target="_blank">' . $t->e('common.view_on_site') . '</a>' : '');
+            } else {
+                $draftError = \QuickWP\QuickWP::getError($pubRes);
+            }
+        }
     }
-    $pagesRes = $qwp->pages()->list(['per_page' => 25, 'status' => 'any', '_fields' => 'id,title,status']);
+}
+
+// Fetch recent drafts (posts + pages) for the Dashboard Drafts Review & Publish widget
+$recentDrafts = [];
+$draftPostsList = [];
+$draftPagesList = [];
+$draftPostsRes = $qwp->posts()->list(['per_page' => 25, 'status' => 'draft', 'context' => 'edit', 'orderby' => 'modified', 'order' => 'desc', '_fields' => 'id,title,status,modified,date']);
+if (\QuickWP\QuickWP::isSuccess($draftPostsRes) && is_array($draftPostsRes['json'])) {
+    foreach ($draftPostsRes['json'] as $dp) {
+        if ((string) ($dp['status'] ?? '') !== 'draft') {
+            continue;
+        }
+        $dp['_qwp_type'] = 'post';
+        $recentDrafts[] = $dp;
+        $draftPostsList[] = $dp;
+    }
+}
+$draftPagesRes = $qwp->pages()->list(['per_page' => 25, 'status' => 'draft', 'context' => 'edit', 'orderby' => 'modified', 'order' => 'desc', '_fields' => 'id,title,status,modified,date']);
+if (\QuickWP\QuickWP::isSuccess($draftPagesRes) && is_array($draftPagesRes['json'])) {
+    foreach ($draftPagesRes['json'] as $dpg) {
+        if ((string) ($dpg['status'] ?? '') !== 'draft') {
+            continue;
+        }
+        $dpg['_qwp_type'] = 'page';
+        $recentDrafts[] = $dpg;
+        $draftPagesList[] = $dpg;
+    }
+}
+usort($recentDrafts, static function (array $a, array $b): int {
+    return strcmp((string) ($b['modified'] ?? $b['date'] ?? ''), (string) ($a['modified'] ?? $a['date'] ?? ''));
+});
+
+// Build unified items list for AI Concierge "Edit / Refine Existing" (guaranteed to include drafts + published)
+$aiItems = [];
+if ($aiConfigured) {
+    $seenAi = [];
+    $addAiItems = static function (array $rows, string $type) use (&$aiItems, &$seenAi): void {
+        foreach ($rows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $key = $type . ':' . $id;
+            if (isset($seenAi[$key])) {
+                continue;
+            }
+            $seenAi[$key] = true;
+            $rawTitle = is_array($row['title'] ?? null)
+                ? ($row['title']['raw'] ?? $row['title']['rendered'] ?? '#' . $id)
+                : ($row['title'] ?? '#' . $id);
+            $cleanTitle = trim(html_entity_decode(strip_tags((string) $rawTitle), ENT_QUOTES, 'UTF-8'));
+            $aiItems[] = [
+                'val' => $key,
+                'id' => $id,
+                'type' => $type,
+                'status' => (string) ($row['status'] ?? 'publish'),
+                'title' => $cleanTitle !== '' ? $cleanTitle : '#' . $id,
+            ];
+        }
+    };
+
+    // Always include fetched drafts first so they are guaranteed available
+    $addAiItems($draftPostsList, 'post');
+    $addAiItems($draftPagesList, 'page');
+
+    // Also include all other statuses (publish, pending, future, private)
+    $postsRes = $qwp->posts()->list(['per_page' => 50, 'status' => 'any', 'context' => 'edit', '_fields' => 'id,title,status']);
+    if (\QuickWP\QuickWP::isSuccess($postsRes) && is_array($postsRes['json'])) {
+        $addAiItems($postsRes['json'], 'post');
+    }
+    $pagesRes = $qwp->pages()->list(['per_page' => 50, 'status' => 'any', 'context' => 'edit', '_fields' => 'id,title,status']);
     if (\QuickWP\QuickWP::isSuccess($pagesRes) && is_array($pagesRes['json'])) {
-        $recentPages = $pagesRes['json'];
+        $addAiItems($pagesRes['json'], 'page');
     }
 }
 
@@ -262,39 +353,26 @@ if ($aiConfigured) {
                         <option value="refine" <?= $aiMode === 'refine' ? 'selected' : '' ?>><?= $t->e('ai.mode_refine') ?></option>
                     </select>
 
+                    <select name="ai_type_filter" id="ai_type_filter" onchange="renderAiTargetOptions()"
+                            style="padding: 6px 8px; border: 1px solid #c3ddf0; border-radius: 4px; font-size: 0.84rem; <?= $aiMode === 'refine' ? '' : 'display:none;' ?>">
+                        <option value="any"><?= $t->e('edit.type') ?>: <?= $t->e('status.all') ?></option>
+                        <option value="post"><?= $t->e('nav.post') ?></option>
+                        <option value="page"><?= $t->e('nav.page') ?></option>
+                    </select>
+
+                    <select name="ai_status_filter" id="ai_status_filter" onchange="renderAiTargetOptions()"
+                            style="padding: 6px 8px; border: 1px solid #c3ddf0; border-radius: 4px; font-size: 0.84rem; <?= $aiMode === 'refine' ? '' : 'display:none;' ?>">
+                        <option value="any"><?= $t->e('common.status') ?>: <?= $t->e('status.all') ?></option>
+                        <option value="draft"><?= $t->e('status.draft') ?></option>
+                        <option value="publish"><?= $t->e('status.published') ?></option>
+                        <option value="future"><?= $t->e('status.future') ?></option>
+                        <option value="pending"><?= $t->e('status.pending') ?></option>
+                        <option value="private"><?= $t->e('status.private') ?></option>
+                    </select>
+
                     <select name="ai_target_item" id="ai_target_item"
-                            style="flex: 1; min-width: 180px; padding: 6px 8px; border: 1px solid #c3ddf0; border-radius: 4px; font-size: 0.84rem; <?= $aiMode === 'refine' ? '' : 'display:none;' ?>">
+                            style="flex: 1; min-width: 200px; padding: 6px 8px; border: 1px solid #c3ddf0; border-radius: 4px; font-size: 0.84rem; <?= $aiMode === 'refine' ? '' : 'display:none;' ?>">
                         <option value=""><?= $t->e('ai.select_existing') ?></option>
-                        <?php if (!empty($recentPosts)): ?>
-                            <optgroup label="<?= $t->e('nav.post') ?>">
-                                <?php foreach ($recentPosts as $p): ?>
-                                    <?php
-                                    $pid = (int) ($p['id'] ?? 0);
-                                    $pTitle = is_array($p['title'] ?? null) ? ($p['title']['rendered'] ?? '#' . $pid) : ($p['title'] ?? '#' . $pid);
-                                    $pTitle = html_entity_decode(strip_tags((string) $pTitle), ENT_QUOTES, 'UTF-8');
-                                    $pVal = 'post:' . $pid;
-                                    ?>
-                                    <option value="<?= $pVal ?>" <?= $aiTargetItem === $pVal ? 'selected' : '' ?>>
-                                        #<?= $pid ?> [<?= htmlspecialchars((string) ($p['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?>] <?= htmlspecialchars($pTitle, ENT_QUOTES, 'UTF-8') ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </optgroup>
-                        <?php endif; ?>
-                        <?php if (!empty($recentPages)): ?>
-                            <optgroup label="<?= $t->e('nav.page') ?>">
-                                <?php foreach ($recentPages as $pg): ?>
-                                    <?php
-                                    $pgId = (int) ($pg['id'] ?? 0);
-                                    $pgTitle = is_array($pg['title'] ?? null) ? ($pg['title']['rendered'] ?? '#' . $pgId) : ($pg['title'] ?? '#' . $pgId);
-                                    $pgTitle = html_entity_decode(strip_tags((string) $pgTitle), ENT_QUOTES, 'UTF-8');
-                                    $pgVal = 'page:' . $pgId;
-                                    ?>
-                                    <option value="<?= $pgVal ?>" <?= $aiTargetItem === $pgVal ? 'selected' : '' ?>>
-                                        #<?= $pgId ?> [<?= htmlspecialchars((string) ($pg['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?>] <?= htmlspecialchars($pgTitle, ENT_QUOTES, 'UTF-8') ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </optgroup>
-                        <?php endif; ?>
                     </select>
                 </div>
 
@@ -340,19 +418,60 @@ if ($aiConfigured) {
             <script>
             var AI_BTN_CREATE = <?= json_encode($t->get('ai.btn_create')) ?>;
             var AI_BTN_REFINE = <?= json_encode($t->get('ai.btn_refine')) ?>;
+            var AI_SELECT_PLACEHOLDER = <?= json_encode($t->get('ai.select_existing')) ?>;
+            var AI_TYPE_LABELS = { post: <?= json_encode($t->get('nav.post')) ?>, page: <?= json_encode($t->get('nav.page')) ?> };
+            var AI_ITEMS = <?= json_encode($aiItems, JSON_UNESCAPED_UNICODE) ?>;
+            var AI_INITIAL_TARGET = <?= json_encode($aiTargetItem) ?>;
+
+            function renderAiTargetOptions() {
+                var sel = document.getElementById('ai_target_item');
+                var typeEl = document.getElementById('ai_type_filter');
+                var statusEl = document.getElementById('ai_status_filter');
+                if (!sel) return;
+                var typeFilter = typeEl ? typeEl.value : 'any';
+                var statusFilter = statusEl ? statusEl.value : 'any';
+                var prevVal = sel.value || AI_INITIAL_TARGET;
+
+                var filtered = AI_ITEMS.filter(function (item) {
+                    var matchType = (typeFilter === 'any' || item.type === typeFilter);
+                    var matchStatus = (statusFilter === 'any' || item.status === statusFilter);
+                    return matchType && matchStatus;
+                });
+
+                sel.innerHTML = '';
+                var first = document.createElement('option');
+                first.value = '';
+                first.textContent = AI_SELECT_PLACEHOLDER + ' (' + filtered.length + ')';
+                sel.appendChild(first);
+
+                filtered.forEach(function (item) {
+                    var opt = document.createElement('option');
+                    opt.value = item.val;
+                    opt.textContent = '#' + item.id + ' [' + (AI_TYPE_LABELS[item.type] || item.type) + ' · ' + item.status + '] ' + item.title;
+                    if (item.val === prevVal) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            }
+
             function toggleAiMode(mode) {
                 var isRefine = mode === 'refine';
                 var target = document.getElementById('ai_target_item');
+                var typeFilter = document.getElementById('ai_type_filter');
+                var statusFilter = document.getElementById('ai_status_filter');
                 var saveMode = document.getElementById('ai_save_mode');
                 var urlInput = document.getElementById('ai_source_url');
                 var typeSel = document.getElementById('ai_type');
                 var btn = document.getElementById('ai-submit-btn');
                 if (target) { target.style.display = isRefine ? '' : 'none'; target.required = isRefine; }
+                if (typeFilter) typeFilter.style.display = isRefine ? '' : 'none';
+                if (statusFilter) statusFilter.style.display = isRefine ? '' : 'none';
                 if (saveMode) saveMode.style.display = isRefine ? '' : 'none';
                 if (urlInput) urlInput.style.display = isRefine ? 'none' : '';
                 if (typeSel) typeSel.style.display = isRefine ? 'none' : '';
                 if (btn) btn.textContent = isRefine ? AI_BTN_REFINE : AI_BTN_CREATE;
+                if (isRefine) renderAiTargetOptions();
             }
+            renderAiTargetOptions();
             (function () {
                 var btn = document.getElementById('ai-voice-btn');
                 var input = document.getElementById('ai_prompt');
@@ -386,6 +505,108 @@ if ($aiConfigured) {
             <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
                 <?= $t->e('ai.setup_hint') ?>
             </p>
+        <?php endif; ?>
+    </div>
+
+    <!-- Recent Drafts Review & 1-Click Publish -->
+    <div style="margin-bottom: 18px; padding: 12px 14px; border-radius: var(--radius); background: #fffdf5; border: 1px solid #f0dfb0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+            <strong style="font-size: 0.92rem; color: #856404;">
+                <?= $t->e('drafts.heading') ?> (<span id="drafts-count"><?= count($recentDrafts) ?></span>)
+            </strong>
+            <a href="quick-list.php?status=draft<?= $siteParam ?>" style="font-size: 0.8rem; color: var(--primary); text-decoration: none; font-weight: 600;">
+                <?= $t->e('drafts.view_all') ?>
+            </a>
+        </div>
+
+        <?php if ($draftMessage): ?>
+            <div style="margin-bottom: 8px; padding: 8px 10px; border-radius: 4px; background: #d4edda; color: #155724; font-size: 0.84rem;">
+                <?= $draftMessage ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($draftError): ?>
+            <div style="margin-bottom: 8px; padding: 8px 10px; border-radius: 4px; background: #f8d7da; color: #721c24; font-size: 0.84rem;">
+                <?= htmlspecialchars($draftError, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if (empty($recentDrafts)): ?>
+            <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);"><?= $t->e('drafts.empty') ?></p>
+        <?php else: ?>
+            <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+                <select id="drafts-type-filter" onchange="filterDraftsLive()"
+                        style="padding: 6px 8px; border: 1px solid #e6d39c; border-radius: 4px; font-size: 0.84rem; background: #fff;">
+                    <option value="any"><?= $t->e('edit.type') ?>: <?= $t->e('status.all') ?></option>
+                    <option value="post"><?= $t->e('nav.post') ?></option>
+                    <option value="page"><?= $t->e('nav.page') ?></option>
+                </select>
+                <input type="search" id="drafts-search" placeholder="<?= $t->e('drafts.search_placeholder') ?>"
+                       oninput="filterDraftsLive()"
+                       style="flex: 1; padding: 6px 9px; border: 1px solid #e6d39c; border-radius: 4px; font-size: 0.84rem;">
+            </div>
+            <div id="drafts-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;">
+                <?php foreach ($recentDrafts as $dr): ?>
+                    <?php
+                    $drId = (int) ($dr['id'] ?? 0);
+                    $drType = (string) ($dr['_qwp_type'] ?? 'post');
+                    $drTitle = is_array($dr['title'] ?? null) ? ($dr['title']['raw'] ?? $dr['title']['rendered'] ?? '#' . $drId) : ($dr['title'] ?? '#' . $drId);
+                    $drTitle = html_entity_decode(strip_tags((string) $drTitle), ENT_QUOTES, 'UTF-8');
+                    if (trim($drTitle) === '') {
+                        $drTitle = '#' . $drId;
+                    }
+                    $drEditUrl = 'quick-edit.php?action=load&item_type=' . urlencode($drType) . '&item_id=' . $drId . $siteParam;
+                    ?>
+                    <div class="draft-row" data-type="<?= htmlspecialchars($drType, ENT_QUOTES, 'UTF-8') ?>" data-title="<?= htmlspecialchars(strtolower($drTitle . ' #' . $drId), ENT_QUOTES, 'UTF-8') ?>"
+                         style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; background: #fff; border: 1px solid #efe3bd; border-radius: 4px; font-size: 0.84rem;">
+                        <div style="min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            <span style="display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 0.7rem; font-weight: 600; background: #eef3f7; color: #555; margin-right: 4px; text-transform: uppercase;">
+                                <?= htmlspecialchars($drType === 'page' ? $t->get('nav.page') : $t->get('nav.post'), ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                            <a href="<?= htmlspecialchars($drEditUrl, ENT_QUOTES, 'UTF-8') ?>" style="color: var(--text); text-decoration: none; font-weight: 500;" title="<?= htmlspecialchars($drTitle, ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars($drTitle, ENT_QUOTES, 'UTF-8') ?>
+                            </a>
+                        </div>
+                        <div style="display: flex; gap: 5px; flex-shrink: 0;">
+                            <a href="<?= htmlspecialchars($drEditUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               style="padding: 3px 8px; border-radius: 4px; background: #e5f2fa; color: var(--primary); text-decoration: none; font-size: 0.78rem; font-weight: 600;">
+                                <?= $t->e('nav.edit') ?>
+                            </a>
+                            <form method="post" style="margin: 0;" onsubmit="return confirm(<?= htmlspecialchars(json_encode($t->get('drafts.confirm_publish')), ENT_QUOTES, 'UTF-8') ?>);">
+                                <?= CsrfProtection::field() ?>
+                                <input type="hidden" name="action" value="quick_publish">
+                                <input type="hidden" name="item_type" value="<?= htmlspecialchars($drType, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="item_id" value="<?= $drId ?>">
+                                <?php if ($siteKey !== ''): ?>
+                                    <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
+                                <?php endif; ?>
+                                <button type="submit" style="padding: 3px 8px; border: none; border-radius: 4px; background: var(--success); color: #fff; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                    <?= $t->e('drafts.publish_now') ?>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <script>
+            function filterDraftsLive() {
+                var searchEl = document.getElementById('drafts-search');
+                var typeEl = document.getElementById('drafts-type-filter');
+                var q = (searchEl ? searchEl.value : '').toLowerCase().trim();
+                var typeFilter = typeEl ? typeEl.value : 'any';
+                var rows = document.querySelectorAll('#drafts-list .draft-row');
+                var visible = 0;
+                rows.forEach(function (row) {
+                    var matchType = (typeFilter === 'any' || row.getAttribute('data-type') === typeFilter);
+                    var matchTitle = (q === '' || (row.getAttribute('data-title') || '').indexOf(q) !== -1);
+                    var match = matchType && matchTitle;
+                    row.style.display = match ? 'flex' : 'none';
+                    if (match) visible++;
+                });
+                var cnt = document.getElementById('drafts-count');
+                if (cnt) cnt.textContent = String(visible);
+            }
+            </script>
         <?php endif; ?>
     </div>
 
