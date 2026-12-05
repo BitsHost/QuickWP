@@ -356,8 +356,38 @@ All service methods return a standardized response array:
 # Run tests
 composer test
 
-# Static analysis
+# Static analysis (PHPStan Level 8)
 composer analyse
+```
+
+## 🤖 CLI & MCP Server (AI-Ready)
+
+### CLI (`bin/quickwp`)
+
+```bash
+php bin/quickwp site:list
+php bin/quickwp site:check --all
+php bin/quickwp post:create --file=article.md --status=draft
+php bin/quickwp export --out=./backup
+php bin/quickwp sync --from=staging --to=prod --id=83
+```
+
+### MCP Server (`bin/quickwp-mcp`)
+
+Expose QuickWP's multi-site WordPress tools directly to Antigravity, Claude Desktop, or Cursor over `stdio` without putting credentials in prompts:
+
+```json
+{
+  "mcpServers": {
+    "quickwp": {
+      "command": "php",
+      "args": ["/path/to/QuickWP/bin/quickwp-mcp"],
+      "env": {
+        "QUICKWP_BASE_DIR": "/path/to/QuickWP"
+      }
+    }
+  }
+}
 ```
 
 ## 📄 License
