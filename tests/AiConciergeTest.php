@@ -23,7 +23,7 @@ class AiConciergeTest extends TestCase
 
         $gemini = new SiteConfig(['ai_provider' => 'gemini', 'ai_api_key' => 'key-123']);
         $this->assertTrue($gemini->isAiConfigured());
-        $this->assertSame('gemini-2.5-flash', $gemini->getAiModel());
+        $this->assertSame('gemini-3.5-flash-lite', $gemini->getAiModel());
 
         $openai = new SiteConfig(['ai_provider' => 'openai', 'ai_api_key' => 'sk-123']);
         $this->assertTrue($openai->isAiConfigured());
@@ -179,5 +179,154 @@ class AiConciergeTest extends TestCase
         $badUrl = $ollama->draftFromPrompt('Summarize', ['type' => 'page', 'source_url' => 'file:///etc/passwd']);
         $this->assertFalse($badUrl['ok']);
         $this->assertStringContainsString('source_url', (string) $badUrl['error']);
+    }
+
+    public function testVertexExpressKeyAutoRoutesAndExtractsDetailedError(): void
+    {
+        $config = new SiteConfig([
+            'ai_provider' => 'gemini',
+            'ai_api_key' => 'AQ.test-vertex-express-key',
+        ]);
+
+        $capturedUrl = '';
+        $sender = static function (string $url, string $body, array $headers) use (&$capturedUrl): array {
+            $capturedUrl = $url;
+            return [
+                'ok' => false,
+                'http_code' => 404,
+                'body' => json_encode(['error' => ['message' => 'Model not found in region']]) ?: '{}',
+                'error' => null,
+            ];
+        };
+
+        $ai = new AiConciergeService(new QuickWP($config, $this->createMock(RestClientInterface::class)), $sender);
+        $res = $ai->draftFromPrompt('Test vertex', ['type' => 'page', 'create_draft' => false]);
+
+        $this->assertFalse($res['ok']);
+        $this->assertStringStartsWith('https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:generateContent', $capturedUrl);
+        $this->assertSame('Gemini HTTP 404: Model not found in region', $res['error']);
+    }
+
+    public function testRefineExistingCreatesSafeDraftCopyByDefault(): void
+    {
+        $wpClient = $this->createMock(RestClientInterface::class);
+        $wpClient->expects($this->once())
+            ->method('get')
+            ->with('https://example.com/wp-json/wp/v2/posts/83', 'admin', 'pass', true)
+            ->willReturn([
+                'ok' => true,
+                'http_code' => 200,
+                'json' => [
+                    'id' => 83,
+                    'title' => ['rendered' => 'Old Title'],
+                    'content' => ['rendered' => '<p>Old long intro.</p>'],
+                    'excerpt' => ['rendered' => 'Old excerpt'],
+                    'slug' => 'old-title',
+                ],
+            ]);
+
+        $wpClient->expects($this->once())
+            ->method('postJson')
+            ->with(
+                'https://example.com/wp-json/wp/v2/posts',
+                $this->callback(function (array $payload): bool {
+                    return ($payload['title'] ?? null) === 'Refined Title'
+                        && ($payload['status'] ?? null) === 'draft'
+                        && ($payload['slug'] ?? null) === 'old-title-draft';
+                }),
+                'admin',
+                'pass',
+                true
+            )
+            ->willReturn(['ok' => true, 'http_code' => 201, 'json' => ['id' => 804, 'link' => 'https://example.com/?p=804']]);
+
+        $config = new SiteConfig([
+            'posts_endpoint' => 'https://example.com/wp-json/wp/v2/posts',
+            'wp_username' => 'admin',
+            'wp_app_password' => 'pass',
+            'ai_provider' => 'gemini',
+            'ai_api_key' => 'AIza-test',
+        ]);
+
+        $sender = static function (string $url, string $body, array $headers): array {
+            $refined = json_encode([
+                'title' => 'Refined Title',
+                'slug' => 'old-title',
+                'excerpt' => 'Short summary',
+                'content_html' => '<p>Crisp refined intro.</p>',
+                'notes' => 'Shortened intro',
+            ]);
+            return [
+                'ok' => true,
+                'http_code' => 200,
+                'body' => json_encode(['candidates' => [['content' => ['parts' => [['text' => $refined]]]]]]) ?: '{}',
+                'error' => null,
+            ];
+        };
+
+        $ai = new AiConciergeService(new QuickWP($config, $wpClient), $sender);
+        $res = $ai->refineExisting('post', 83, 'Scurtează introducerea');
+
+        $this->assertTrue($res['ok']);
+        $this->assertSame('draft_copy', $res['save_mode']);
+        $this->assertSame(83, $res['source_id']);
+        $this->assertSame(804, $res['id']);
+    }
+
+    public function testRefineExistingUpdateModeUpdatesOriginalItem(): void
+    {
+        $wpClient = $this->createMock(RestClientInterface::class);
+        $wpClient->expects($this->once())
+            ->method('get')
+            ->with('https://example.com/wp-json/wp/v2/pages/12', 'admin', 'pass', true)
+            ->willReturn([
+                'ok' => true,
+                'http_code' => 200,
+                'json' => [
+                    'id' => 12,
+                    'title' => ['rendered' => 'About'],
+                    'content' => ['rendered' => '<p>Old about</p>'],
+                    'slug' => 'about',
+                ],
+            ]);
+
+        $wpClient->expects($this->once())
+            ->method('postJson')
+            ->with(
+                'https://example.com/wp-json/wp/v2/pages/12',
+                $this->callback(function (array $payload): bool {
+                    return ($payload['title'] ?? null) === 'About Us'
+                        && !isset($payload['status']); // keeps existing status
+                }),
+                'admin',
+                'pass',
+                true
+            )
+            ->willReturn(['ok' => true, 'http_code' => 200, 'json' => ['id' => 12, 'link' => 'https://example.com/about']]);
+
+        $config = new SiteConfig([
+            'posts_endpoint' => 'https://example.com/wp-json/wp/v2/posts',
+            'pages_endpoint' => 'https://example.com/wp-json/wp/v2/pages',
+            'wp_username' => 'admin',
+            'wp_app_password' => 'pass',
+            'ai_provider' => 'ollama',
+        ]);
+
+        $sender = static function (string $url, string $body, array $headers): array {
+            $refined = json_encode(['title' => 'About Us', 'content_html' => '<p>Updated about</p>']);
+            return [
+                'ok' => true,
+                'http_code' => 200,
+                'body' => json_encode(['message' => ['content' => $refined]]) ?: '{}',
+                'error' => null,
+            ];
+        };
+
+        $ai = new AiConciergeService(new QuickWP($config, $wpClient), $sender);
+        $res = $ai->refineExisting('page', 12, 'Polish copy', ['save_mode' => 'update']);
+
+        $this->assertTrue($res['ok']);
+        $this->assertSame('update', $res['save_mode']);
+        $this->assertSame(12, $res['id']);
     }
 }

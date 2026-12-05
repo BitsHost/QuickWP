@@ -180,8 +180,32 @@ if (QuickWP::isSuccess($usersResult) && is_array($usersResult['json'])) {
     $authors = $usersResult['json'];
 }
 
+// Fetch selectable items for the active type (with optional title search)
+$pickerSearch = trim((string) ($_GET['q'] ?? ''));
+$pickerItems = [];
+$pickerError = null;
+if ($itemType === 'post' || $itemType === 'page' || ($itemType === 'cpt' && $cptSlug !== '')) {
+    $pickerParams = [
+        'per_page' => 100,
+        'status' => 'any',
+        '_fields' => 'id,title,status',
+    ];
+    if ($pickerSearch !== '') {
+        $pickerParams['search'] = $pickerSearch;
+    }
+    $pickerSvc = getServiceForType($qwp, $itemType, $cptSlug);
+    $pickerRes = $pickerSvc['slug'] !== null
+        ? $pickerSvc['service']->list($pickerSvc['slug'], $pickerParams)
+        : $pickerSvc['service']->list($pickerParams);
+    if (QuickWP::isSuccess($pickerRes) && is_array($pickerRes['json'])) {
+        $pickerItems = $pickerRes['json'];
+    } else {
+        $pickerError = 'Could not load list: ' . QuickWP::getError($pickerRes);
+    }
+}
+
 $pageTitle = 'Quick Edit';
-$heading = 'Quick Edit by ID';
+$heading = 'Quick Edit';
 $activeNav = 'edit';
 $containerClass = 'wide';
 $extraHead = '<script src="assets/taxonomy-picker.js"></script><script src="assets/editor.js"></script>';
@@ -196,31 +220,83 @@ require __DIR__ . '/partials/header.php';
         <div class="message error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
-    <!-- Load Form -->
+    <?php if ($pickerError): ?>
+        <div class="message error"><?= htmlspecialchars($pickerError, ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
+
+    <!-- Load / Search & Select Form -->
     <div class="form-card" style="margin-bottom: 20px;">
-        <form method="get" class="filters" style="margin: 0; padding: 0; background: transparent;">
+        <form method="get" id="load-item-form" class="filters" style="margin: 0; padding: 0; background: transparent;">
             <input type="hidden" name="action" value="load">
             <?php if ($siteKey !== ''): ?>
                 <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
             <?php endif; ?>
-            <div class="filter-group">
+            <div class="filter-group" style="max-width: 150px;">
                 <label for="item_type">Type</label>
-                <select id="item_type" name="item_type" onchange="toggleCptField(this.value)">
+                <select id="item_type" name="item_type" onchange="handleTypeChange(this.value)">
                     <option value="post" <?= $itemType === 'post' ? 'selected' : '' ?>>Post</option>
                     <option value="page" <?= $itemType === 'page' ? 'selected' : '' ?>>Page</option>
                     <option value="cpt" <?= $itemType === 'cpt' ? 'selected' : '' ?>>Custom Post Type</option>
                 </select>
             </div>
-            <div class="filter-group" id="cpt_slug_wrap" style="<?= $itemType === 'cpt' ? '' : 'display:none;' ?>">
+            <div class="filter-group" id="cpt_slug_wrap" style="max-width: 160px; <?= $itemType === 'cpt' ? '' : 'display:none;' ?>">
                 <label for="cpt_slug">CPT Slug</label>
                 <input type="text" id="cpt_slug" name="cpt_slug" placeholder="e.g. product" value="<?= htmlspecialchars($cptSlug, ENT_QUOTES, 'UTF-8') ?>">
             </div>
-            <div class="filter-group">
-                <label for="item_id">Item ID *</label>
-                <input type="number" id="item_id" name="item_id" min="1" required value="<?= $itemId > 0 ? $itemId : '' ?>" placeholder="e.g. 123">
+            <div class="filter-group" style="min-width: 180px;">
+                <label for="q">Search by Title</label>
+                <input type="search" id="q" name="q" placeholder="Type to filter or press Enter..." value="<?= htmlspecialchars($pickerSearch, ENT_QUOTES, 'UTF-8') ?>" oninput="filterPickerLive(this.value)">
             </div>
-            <button type="submit">Load Item</button>
+            <div class="filter-group" style="flex: 2; min-width: 240px;">
+                <label for="item_picker">Select <?= htmlspecialchars(ucfirst($itemType === 'cpt' && $cptSlug !== '' ? $cptSlug : $itemType), ENT_QUOTES, 'UTF-8') ?> <span id="picker_count" class="hint">(<?= count($pickerItems) ?>)</span></label>
+                <select id="item_picker" onchange="selectPickerItem(this.value)">
+                    <option value="">— Choose from <?= count($pickerItems) ?> item(s) —</option>
+                    <?php foreach ($pickerItems as $pi): ?>
+                        <?php
+                        $piId = (int) ($pi['id'] ?? 0);
+                        $piTitle = is_array($pi['title'] ?? null) ? ($pi['title']['rendered'] ?? '#' . $piId) : ($pi['title'] ?? '#' . $piId);
+                        $piTitle = html_entity_decode(strip_tags((string) $piTitle), ENT_QUOTES, 'UTF-8');
+                        ?>
+                        <option value="<?= $piId ?>" <?= $piId === $itemId ? 'selected' : '' ?>>
+                            #<?= $piId ?> [<?= htmlspecialchars((string) ($pi['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?>] <?= htmlspecialchars($piTitle, ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="filter-group" style="max-width: 100px;">
+                <label for="item_id">or ID</label>
+                <input type="number" id="item_id" name="item_id" min="1" value="<?= $itemId > 0 ? $itemId : '' ?>" placeholder="ID">
+            </div>
+            <button type="submit">Load / Search</button>
         </form>
+
+        <?php if ($pickerSearch !== ''): ?>
+            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);">
+                <div class="hint" style="margin-bottom: 6px;">
+                    Search results for <strong>"<?= htmlspecialchars($pickerSearch, ENT_QUOTES, 'UTF-8') ?>"</strong> (<?= count($pickerItems) ?>):
+                </div>
+                <?php if (empty($pickerItems)): ?>
+                    <span class="hint">No matching items found.</span>
+                <?php else: ?>
+                    <div class="term-list">
+                        <?php foreach ($pickerItems as $pi): ?>
+                            <?php
+                            $piId = (int) ($pi['id'] ?? 0);
+                            $piTitle = is_array($pi['title'] ?? null) ? ($pi['title']['rendered'] ?? '#' . $piId) : ($pi['title'] ?? '#' . $piId);
+                            $piTitle = html_entity_decode(strip_tags((string) $piTitle), ENT_QUOTES, 'UTF-8');
+                            $piUrl = 'quick-edit.php?action=load&item_type=' . urlencode($itemType)
+                                . ($cptSlug !== '' ? '&cpt_slug=' . urlencode($cptSlug) : '')
+                                . '&item_id=' . $piId
+                                . ($siteKey !== '' ? '&site=' . urlencode($siteKey) : '');
+                            ?>
+                            <a href="<?= htmlspecialchars($piUrl, ENT_QUOTES, 'UTF-8') ?>" class="term-item" style="text-decoration: none; color: var(--primary);">
+                                <span class="id">#<?= $piId ?></span> <?= htmlspecialchars($piTitle, ENT_QUOTES, 'UTF-8') ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     </div>
 
     <?php if (is_array($loadedItem)): ?>
@@ -414,9 +490,36 @@ require __DIR__ . '/partials/header.php';
     <?php endif; ?>
 
 <script>
-function toggleCptField(val) {
+function handleTypeChange(val) {
     var wrap = document.getElementById('cpt_slug_wrap');
     if (wrap) wrap.style.display = val === 'cpt' ? 'block' : 'none';
+    if (val !== 'cpt') {
+        var idInput = document.getElementById('item_id');
+        if (idInput) idInput.value = '';
+        var form = document.getElementById('load-item-form');
+        if (form) form.submit();
+    }
+}
+function selectPickerItem(id) {
+    if (!id) return;
+    var idInput = document.getElementById('item_id');
+    if (idInput) idInput.value = id;
+    var form = document.getElementById('load-item-form');
+    if (form) form.submit();
+}
+function filterPickerLive(query) {
+    var picker = document.getElementById('item_picker');
+    var countEl = document.getElementById('picker_count');
+    if (!picker) return;
+    var q = (query || '').toLowerCase().trim();
+    var visible = 0;
+    for (var i = 1; i < picker.options.length; i++) {
+        var opt = picker.options[i];
+        var match = q === '' || opt.text.toLowerCase().indexOf(q) !== -1;
+        opt.hidden = !match;
+        if (match) visible++;
+    }
+    if (countEl) countEl.textContent = '(' + visible + ')';
 }
 function toggleCustomTemplate(select) {
     var customInput = document.getElementById('template_custom');

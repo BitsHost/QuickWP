@@ -48,6 +48,7 @@ class Application
             'export' => $this->cmdExport($options, $asJson),
             'sync' => $this->cmdSync($options, $asJson),
             'ai:draft' => $this->cmdAiDraft($options, $asJson),
+            'ai:refine' => $this->cmdAiRefine($options, $asJson),
             default => [
                 'code' => 1,
                 'output' => $this->formatError("Unknown command: {$command}. Run 'quickwp help' for usage.", $asJson),
@@ -500,6 +501,49 @@ class Application
         )];
     }
 
+    /**
+     * @param array<string, string|bool> $options
+     * @return array{code: int, output: string}
+     */
+    private function cmdAiRefine(array $options, bool $asJson): array
+    {
+        $siteKey = is_string($options['site'] ?? null) ? $options['site'] : '';
+        $id = is_string($options['id'] ?? null) ? (int) $options['id'] : 0;
+        $prompt = is_string($options['prompt'] ?? null) ? $options['prompt'] : '';
+        $type = is_string($options['type'] ?? null) ? $options['type'] : 'post';
+        $lang = is_string($options['lang'] ?? null) ? $options['lang'] : 'auto';
+        $mode = is_string($options['mode'] ?? null) ? $options['mode'] : 'draft_copy';
+
+        if ($id <= 0 || $prompt === '') {
+            return ['code' => 1, 'output' => $this->formatError('Usage: quickwp ai:refine --id=83 --prompt="Shorten intro..." [--type=post|page] [--mode=draft_copy|update] [--lang=auto]', $asJson)];
+        }
+
+        $qwp = $this->createQuickWP($siteKey);
+        $res = $qwp->ai()->refineExisting($type, $id, $prompt, [
+            'language' => $lang,
+            'save_mode' => $mode,
+        ]);
+
+        if (empty($res['ok'])) {
+            return ['code' => 1, 'output' => $this->formatError((string) ($res['error'] ?? 'AI refine failed.'), $asJson)];
+        }
+
+        if ($asJson) {
+            return ['code' => 0, 'output' => $this->toJson($res)];
+        }
+
+        return ['code' => 0, 'output' => sprintf(
+            "AI Refined (%s) #%d => #%d [%s/%s]: %s (%s)\n",
+            (string) ($res['save_mode'] ?? $mode),
+            $id,
+            (int) ($res['id'] ?? $id),
+            (string) ($res['provider'] ?? ''),
+            (string) ($res['model'] ?? ''),
+            (string) ($res['draft']['title'] ?? ''),
+            (string) ($res['link'] ?? '')
+        )];
+    }
+
     private function formatError(string $message, bool $asJson): string
     {
         if ($asJson) {
@@ -541,6 +585,8 @@ Commands:
        [--type=post|page] [--status=draft] [--target-id=ID]
   ai:draft --prompt="..." [--url=https://...]   Generate a multilingual draft via AI Concierge
            [--lang=auto|ro|en] [--type=post|page] [--site=key]
+  ai:refine --id=83 --prompt="..."              Refine an existing post/page via AI Concierge
+            [--type=post|page] [--mode=draft_copy|update] [--lang=auto]
 
 Global Options:
   --json                                        Output machine-readable JSON

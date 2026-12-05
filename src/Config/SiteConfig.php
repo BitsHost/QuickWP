@@ -334,7 +334,7 @@ class SiteConfig extends Config
         }
 
         return match ($this->getAiProvider()) {
-            'gemini' => 'gemini-2.5-flash',
+            'gemini' => 'gemini-3.5-flash-lite',
             'openai' => 'gpt-4o-mini',
             'ollama' => 'llama3.2',
             default => '',

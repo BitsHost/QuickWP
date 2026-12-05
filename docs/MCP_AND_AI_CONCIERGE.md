@@ -77,7 +77,7 @@ The AI Concierge is **100% optional** and disabled until you configure `ai_provi
 ```php
 'ai_provider' => 'gemini',
 'ai_api_key'  => 'your-gemini-api-key',
-'ai_model'    => 'gemini-2.5-flash', // optional (default)
+'ai_model'    => 'gemini-3.5-flash-lite', // optional (default)
 ```
 
 #### Option B: OpenAI (or OpenAI-Compatible API)

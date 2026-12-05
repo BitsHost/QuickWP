@@ -110,7 +110,7 @@ return [
     // Supported providers: 'gemini', 'openai', 'ollama', or '' (disabled)
     'ai_provider' => '',
     'ai_api_key'  => '',
-    // Optional: override default model (gemini-2.5-flash / gpt-4o-mini / llama3.2)
+    // Optional: override default model (gemini-3.5-flash-lite / gpt-4o-mini / llama3.2)
     'ai_model'    => '',
     // Optional: custom endpoint (e.g. 'http://localhost:11434' for Ollama)
     'ai_endpoint' => '',
