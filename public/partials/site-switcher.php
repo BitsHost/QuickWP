@@ -34,7 +34,7 @@ $existingQuery = !empty($existingParams) ? '&' . http_build_query($existingParam
             <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
         <?php endforeach; ?>
         
-        <label for="site-select">Site:</label>
+        <label for="site-select"><?= isset($t) ? $t->e('common.site') : 'Site:' ?></label>
         <select id="site-select" name="site" onchange="this.form.submit()">
             <?php foreach ($switcherSites as $key => $site): ?>
                 <option value="<?= htmlspecialchars($key, ENT_QUOTES, 'UTF-8') ?>" <?= ($key === $siteKey) ? 'selected' : '' ?>>
@@ -42,6 +42,6 @@ $existingQuery = !empty($existingParams) ? '&' . http_build_query($existingParam
                 </option>
             <?php endforeach; ?>
         </select>
-        <noscript><button type="submit" class="btn-small">Switch</button></noscript>
+        <noscript><button type="submit" class="btn-small"><?= isset($t) ? $t->e('common.switch') : 'Switch' ?></button></noscript>
     </form>
 </div>

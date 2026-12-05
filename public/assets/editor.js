@@ -6,6 +6,22 @@
     'use strict';
 
     var siteKey = '';
+    var labels = {
+        write: 'Write',
+        split: 'Split',
+        preview: 'Preview',
+        words: 'words',
+        chars: 'chars',
+        min_read: 'min read',
+        ctrl_s: 'Ctrl+S to save',
+        select_media: 'Select Media',
+        search_media: 'Search media library...',
+        loading_media: 'Loading media...',
+        no_media: 'No media items found.',
+        prev: 'Prev',
+        next: 'Next',
+        search: 'Search'
+    };
     var modalEl = null;
     var activeCallback = null;
     var currentPage = 1;
@@ -107,9 +123,9 @@
         var modeGroup = document.createElement('div');
         modeGroup.className = 'qwp-mode-group';
         var modes = [
-            { id: 'write', label: 'Write' },
-            { id: 'split', label: 'Split' },
-            { id: 'preview', label: 'Preview' }
+            { id: 'write', label: labels.write },
+            { id: 'split', label: labels.split },
+            { id: 'preview', label: labels.preview }
         ];
 
         var bodyArea = document.createElement('div');
@@ -126,7 +142,7 @@
             var textOnly = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
             var words = textOnly ? textOnly.split(' ').length : 0;
             var mins = Math.max(1, Math.ceil(words / 200));
-            statusBar.textContent = words + ' words · ' + raw.length + ' chars · ~' + mins + ' min read · Ctrl+S to save';
+            statusBar.textContent = words + ' ' + labels.words + ' · ' + raw.length + ' ' + labels.chars + ' · ~' + mins + ' ' + labels.min_read + ' · ' + labels.ctrl_s;
             if (!bodyArea.classList.contains('mode-write')) {
                 previewPane.innerHTML = sanitizePreviewHtml(raw) || '<p class="qwp-preview-empty">Nothing to preview yet...</p>';
             }
@@ -188,18 +204,18 @@
         modalEl.innerHTML =
             '<div class="qwp-modal">' +
                 '<div class="qwp-modal-header">' +
-                    '<strong>Select Media</strong>' +
+                    '<strong>' + escapeHtml(labels.select_media) + '</strong>' +
                     '<button type="button" class="qwp-modal-close" aria-label="Close">&times;</button>' +
                 '</div>' +
                 '<div class="qwp-modal-search">' +
-                    '<input type="search" class="qwp-modal-search-input" placeholder="Search media library...">' +
-                    '<button type="button" class="qwp-modal-search-btn">Search</button>' +
+                    '<input type="search" class="qwp-modal-search-input" placeholder="' + escapeHtml(labels.search_media) + '">' +
+                    '<button type="button" class="qwp-modal-search-btn">' + escapeHtml(labels.search) + '</button>' +
                 '</div>' +
                 '<div class="qwp-modal-grid"></div>' +
                 '<div class="qwp-modal-footer">' +
-                    '<button type="button" class="qwp-modal-prev">Prev</button>' +
+                    '<button type="button" class="qwp-modal-prev">' + escapeHtml(labels.prev) + '</button>' +
                     '<span class="qwp-modal-page"></span>' +
-                    '<button type="button" class="qwp-modal-next">Next</button>' +
+                    '<button type="button" class="qwp-modal-next">' + escapeHtml(labels.next) + '</button>' +
                 '</div>' +
             '</div>';
 
@@ -350,6 +366,11 @@
         init: function (options) {
             options = options || {};
             siteKey = options.siteKey || '';
+            if (options.labels && typeof options.labels === 'object') {
+                Object.keys(options.labels).forEach(function (k) {
+                    if (options.labels[k]) labels[k] = options.labels[k];
+                });
+            }
             document.addEventListener('DOMContentLoaded', function () {
                 document.querySelectorAll('textarea[data-quickwp-editor]').forEach(initEditor);
                 document.querySelectorAll('[data-featured-picker]').forEach(initFeaturedPicker);

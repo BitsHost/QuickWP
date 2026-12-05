@@ -22,19 +22,24 @@ $showSwitcher = $showSwitcher ?? true;
 $extraHead = $extraHead ?? '';
 
 $navItems = [
-    'home'     => ['url' => 'index.php', 'label' => 'Home'],
-    'post'     => ['url' => 'quick-post.php', 'label' => 'Post'],
-    'page'     => ['url' => 'quick-page.php', 'label' => 'Page'],
-    'media'    => ['url' => 'quick-media.php', 'label' => 'Media'],
-    'cpt'      => ['url' => 'quick-cpt.php', 'label' => 'CPT'],
-    'taxonomy' => ['url' => 'quick-taxonomy.php', 'label' => 'Taxonomy'],
-    'menus'    => ['url' => 'quick-menus.php', 'label' => 'Menus'],
-    'comments' => ['url' => 'quick-comments.php', 'label' => 'Comments'],
-    'edit'     => ['url' => 'quick-edit.php', 'label' => 'Edit'],
-    'list'     => ['url' => 'quick-list.php', 'label' => 'Browse'],
+    'home'     => ['url' => 'index.php', 'label' => $t->get('nav.home')],
+    'post'     => ['url' => 'quick-post.php', 'label' => $t->get('nav.post')],
+    'page'     => ['url' => 'quick-page.php', 'label' => $t->get('nav.page')],
+    'media'    => ['url' => 'quick-media.php', 'label' => $t->get('nav.media')],
+    'cpt'      => ['url' => 'quick-cpt.php', 'label' => $t->get('nav.cpt')],
+    'taxonomy' => ['url' => 'quick-taxonomy.php', 'label' => $t->get('nav.taxonomy')],
+    'menus'    => ['url' => 'quick-menus.php', 'label' => $t->get('nav.menus')],
+    'comments' => ['url' => 'quick-comments.php', 'label' => $t->get('nav.comments')],
+    'edit'     => ['url' => 'quick-edit.php', 'label' => $t->get('nav.edit')],
+    'list'     => ['url' => 'quick-list.php', 'label' => $t->get('nav.browse')],
 ];
+
+// Build language switcher URLs preserving current query params
+$langSwitchParams = $_GET;
+unset($langSwitchParams['lang']);
+$currentScript = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
 ?><!DOCTYPE html>
-<html lang="en">
+<html lang="<?= htmlspecialchars($locale ?? 'en', ENT_QUOTES, 'UTF-8') ?>">
 <head>
     <meta charset="UTF-8">
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?> - QuickWP</title>
@@ -44,9 +49,25 @@ $navItems = [
 </head>
 <body>
 <div class="<?= htmlspecialchars($containerClass, ENT_QUOTES, 'UTF-8') ?>">
-    <?php if ($heading !== ''): ?>
-        <h1><?= htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') ?></h1>
-    <?php endif; ?>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <?php if ($heading !== ''): ?>
+            <h1 style="margin: 0 0 12px;"><?= htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') ?></h1>
+        <?php endif; ?>
+        <?php if (!empty($availableLocales) && count($availableLocales) > 1): ?>
+            <div style="display: flex; gap: 4px; align-items: center; margin-bottom: 12px; font-size: 0.8rem;">
+                <?php foreach ($availableLocales as $loc): ?>
+                    <?php
+                    $qs = http_build_query(array_merge($langSwitchParams, ['lang' => $loc]));
+                    $isActiveLoc = ($locale ?? 'en') === $loc;
+                    ?>
+                    <a href="<?= htmlspecialchars($currentScript . '?' . $qs, ENT_QUOTES, 'UTF-8') ?>"
+                       style="padding: 3px 7px; border-radius: 4px; text-decoration: none; font-weight: 600; <?= $isActiveLoc ? 'background: var(--primary); color: #fff;' : 'background: #e5f2fa; color: var(--primary);' ?>">
+                        <?= htmlspecialchars(strtoupper($loc), ENT_QUOTES, 'UTF-8') ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
 
     <?php if ($showNav): ?>
         <nav class="nav">

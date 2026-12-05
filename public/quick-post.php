@@ -14,7 +14,7 @@ $error = null;
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CsrfProtection::validate()) {
-        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+        $error = $t->get('common.csrf_error');
     } else {
         $title = trim($_POST['title'] ?? '');
         $content = trim($_POST['content'] ?? '');
@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($title === '' || $content === '') {
-            $error = 'Title and Content are required.';
+            $error = $t->get('common.title_content_required');
         } else {
             $data = [
                 'title' => $title,
@@ -116,8 +116,8 @@ $postTemplates = $qwp->templates()->getPostTemplates();
 $selectedTemplate = $_POST['template'] ?? '';
 $selectedStatus = $_POST['status'] ?? 'draft';
 
-$pageTitle = 'Create Post';
-$heading = 'Create Post';
+$pageTitle = $t->get('post.heading');
+$heading = $t->get('post.heading');
 $activeNav = 'post';
 $containerClass = 'wide';
 $extraHead = '<script src="assets/taxonomy-picker.js"></script><script src="assets/editor.js"></script>';
@@ -141,41 +141,41 @@ require __DIR__ . '/partials/header.php';
         <div class="editor-layout">
             <!-- Main Editorial Column -->
             <div class="editor-main">
-                <label for="title">Title *</label>
-                <input type="text" id="title" name="title" required placeholder="Enter post title..." value="<?= htmlspecialchars($_POST['title'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                <label for="title"><?= $t->e('common.title') ?> *</label>
+                <input type="text" id="title" name="title" required placeholder="<?= $t->e('post.title_placeholder') ?>" value="<?= htmlspecialchars($_POST['title'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
-                <label for="content">Content *</label>
+                <label for="content"><?= $t->e('common.content') ?> *</label>
                 <textarea id="content" name="content" required data-quickwp-editor><?= htmlspecialchars($_POST['content'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
 
-                <label for="excerpt">Excerpt</label>
+                <label for="excerpt"><?= $t->e('common.excerpt') ?></label>
                 <textarea id="excerpt" name="excerpt" style="min-height: 80px;"><?= htmlspecialchars($_POST['excerpt'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
 
                 <div class="row">
                     <div>
-                        <label for="categories">Categories</label>
+                        <label for="categories"><?= $t->e('common.categories') ?></label>
                         <div id="categories-picker" class="picker-container">
-                            <small class="picker-empty">Loading categories...</small>
+                            <small class="picker-empty">Loading...</small>
                         </div>
                         <input type="text" id="categories" name="categories" placeholder="IDs: 1, 2, 3" value="<?= htmlspecialchars($_POST['categories'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <div>
-                        <label for="tags">Tags</label>
+                        <label for="tags"><?= $t->e('common.tags') ?></label>
                         <div id="tags-picker" class="picker-container">
-                            <small class="picker-empty">Loading tags...</small>
+                            <small class="picker-empty">Loading...</small>
                         </div>
                         <input type="text" id="tags" name="tags" placeholder="IDs: 4, 5, 6" value="<?= htmlspecialchars($_POST['tags'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                 </div>
 
                 <details class="collapsible-card">
-                    <summary>Custom Fields (Meta &amp; ACF JSON)</summary>
+                    <summary><?= $t->e('common.custom_fields') ?></summary>
                     <div class="row" style="margin-top: 10px;">
                         <div>
-                            <label for="meta_json">Post Meta (JSON object)</label>
+                            <label for="meta_json">Post Meta (JSON)</label>
                             <textarea id="meta_json" name="meta_json" style="min-height: 90px; font-family: monospace;" placeholder='{"custom_key": "value"}'><?= htmlspecialchars($_POST['meta_json'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
                         </div>
                         <div>
-                            <label for="acf_json">ACF Fields (JSON object)</label>
+                            <label for="acf_json">ACF Fields (JSON)</label>
                             <textarea id="acf_json" name="acf_json" style="min-height: 90px; font-family: monospace;" placeholder='{"field_name": "value"}'><?= htmlspecialchars($_POST['acf_json'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
                         </div>
                     </div>
@@ -185,24 +185,24 @@ require __DIR__ . '/partials/header.php';
             <!-- Right Publish Sidebar -->
             <aside class="editor-sidebar">
                 <div class="sidebar-card">
-                    <h3>Publish</h3>
-                    <label for="status">Status</label>
+                    <h3><?= $t->e('common.publish_box') ?></h3>
+                    <label for="status"><?= $t->e('common.status') ?></label>
                     <select id="status" name="status">
-                        <?php foreach (['draft' => 'Draft', 'publish' => 'Publish', 'future' => 'Scheduled (Future)', 'pending' => 'Pending Review', 'private' => 'Private'] as $val => $lbl): ?>
-                            <option value="<?= $val ?>" <?= $selectedStatus === $val ? 'selected' : '' ?>><?= $lbl ?></option>
+                        <?php foreach (['draft' => $t->get('status.draft'), 'publish' => $t->get('status.publish'), 'future' => $t->get('status.future'), 'pending' => $t->get('status.pending'), 'private' => $t->get('status.private')] as $val => $lbl): ?>
+                            <option value="<?= $val ?>" <?= $selectedStatus === $val ? 'selected' : '' ?>><?= htmlspecialchars($lbl, ENT_QUOTES, 'UTF-8') ?></option>
                         <?php endforeach; ?>
                     </select>
 
-                    <label for="date">Publish / Schedule Date</label>
+                    <label for="date"><?= $t->e('common.date') ?></label>
                     <input type="datetime-local" id="date" name="date" value="<?= htmlspecialchars($_POST['date'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
-                    <label for="slug">Slug</label>
+                    <label for="slug"><?= $t->e('common.slug') ?></label>
                     <input type="text" id="slug" name="slug" placeholder="optional-url-slug" value="<?= htmlspecialchars($_POST['slug'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
                     <?php if (!empty($authors)): ?>
-                        <label for="author">Author</label>
+                        <label for="author"><?= $t->e('common.author') ?></label>
                         <select id="author" name="author">
-                            <option value="0">— Default (Current User) —</option>
+                            <option value="0"><?= $t->e('common.default_author') ?></option>
                             <?php foreach ($authors as $a): ?>
                                 <option value="<?= (int) $a['id'] ?>" <?= ((int) ($_POST['author'] ?? 0) === (int) $a['id']) ? 'selected' : '' ?>>
                                     <?= htmlspecialchars((string) ($a['name'] ?? '#' . $a['id']), ENT_QUOTES, 'UTF-8') ?>
@@ -211,33 +211,33 @@ require __DIR__ . '/partials/header.php';
                         </select>
                     <?php endif; ?>
 
-                    <label for="comment_status">Comments</label>
+                    <label for="comment_status"><?= $t->e('common.comments') ?></label>
                     <select id="comment_status" name="comment_status">
-                        <option value="">Default</option>
-                        <option value="open" <?= (($_POST['comment_status'] ?? '') === 'open') ? 'selected' : '' ?>>Allow comments</option>
-                        <option value="closed" <?= (($_POST['comment_status'] ?? '') === 'closed') ? 'selected' : '' ?>>Disable comments</option>
+                        <option value=""><?= $t->e('common.default') ?></option>
+                        <option value="open" <?= (($_POST['comment_status'] ?? '') === 'open') ? 'selected' : '' ?>><?= $t->e('common.allow_comments') ?></option>
+                        <option value="closed" <?= (($_POST['comment_status'] ?? '') === 'closed') ? 'selected' : '' ?>><?= $t->e('common.disable_comments') ?></option>
                     </select>
 
                     <label class="checkbox-inline">
                         <input type="checkbox" name="sticky" value="1" <?= !empty($_POST['sticky']) ? 'checked' : '' ?>>
-                        Pin as Sticky Post
+                        <?= $t->e('post.sticky') ?>
                     </label>
 
-                    <button type="submit" style="width: 100%; margin-top: 14px;">Create Post</button>
+                    <button type="submit" style="width: 100%; margin-top: 14px;"><?= $t->e('post.submit') ?></button>
                 </div>
 
                 <div class="sidebar-card" data-featured-picker="featured_media">
-                    <h3>Featured Image</h3>
+                    <h3><?= $t->e('common.featured_image') ?></h3>
                     <div class="featured-preview-box"></div>
                     <input type="number" id="featured_media" name="featured_media" min="0" placeholder="Media ID (0 = none)" value="<?= htmlspecialchars($_POST['featured_media'] ?? '0', ENT_QUOTES, 'UTF-8') ?>">
                     <div class="featured-actions">
-                        <button type="button" class="featured-choose-btn">Choose Media</button>
-                        <button type="button" class="featured-remove-btn">Remove</button>
+                        <button type="button" class="featured-choose-btn"><?= $t->e('common.choose_media') ?></button>
+                        <button type="button" class="featured-remove-btn"><?= $t->e('common.remove') ?></button>
                     </div>
                 </div>
 
                 <div class="sidebar-card">
-                    <h3>Template</h3>
+                    <h3><?= $t->e('common.template') ?></h3>
                     <?php if (count($postTemplates) > 1): ?>
                         <select id="template" name="template" onchange="toggleCustomTemplate(this)">
                             <?php foreach ($postTemplates as $tplFile => $tplName): ?>
@@ -245,7 +245,7 @@ require __DIR__ . '/partials/header.php';
                                     <?= htmlspecialchars((string) $tplName, ENT_QUOTES, 'UTF-8') ?>
                                 </option>
                             <?php endforeach; ?>
-                            <option value="__custom__" <?= $selectedTemplate === '__custom__' ? 'selected' : '' ?>>— Custom Template... —</option>
+                            <option value="__custom__" <?= $selectedTemplate === '__custom__' ? 'selected' : '' ?>><?= $t->e('common.custom_template') ?></option>
                         </select>
                         <input type="text" id="template_custom" name="template_custom" placeholder="e.g. single-custom.php"
                                value="<?= htmlspecialchars($_POST['template_custom'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
@@ -270,7 +270,8 @@ TaxonomyPicker.init({
     tagsEndpoint: <?= json_encode($config->getTagsEndpoint()) ?>
 });
 QuickWPEditor.init({
-    siteKey: <?= json_encode($siteKey) ?>
+    siteKey: <?= json_encode($siteKey) ?>,
+    labels: <?= json_encode($editorLabels) ?>
 });
 </script>
 <?php require __DIR__ . '/partials/footer.php'; ?>

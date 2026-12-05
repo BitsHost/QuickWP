@@ -19,7 +19,7 @@ $action = $_POST['action'] ?? ($_GET['action'] ?? 'list');
 // Handle form submissions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CsrfProtection::validate()) {
-        $error = 'Invalid or expired security token (CSRF). Please refresh and try again.';
+        $error = $t->get('common.csrf_error');
     } elseif ($action === 'create_category') {
         $name = trim($_POST['category_name'] ?? '');
         $slug = trim($_POST['category_slug'] ?? '');
@@ -78,8 +78,8 @@ if (QuickWP::isSuccess($tagsResult)) {
     $tags = $tagsResult['json'] ?? [];
 }
 
-$pageTitle = 'Taxonomy';
-$heading = 'Manage Taxonomies';
+$pageTitle = $t->get('nav.taxonomy');
+$heading = $t->get('taxonomy.heading');
 $activeNav = 'taxonomy';
 $containerClass = 'wide';
 $extraHead = '<style>textarea { min-height: 60px; } .list-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }</style>';
@@ -97,7 +97,7 @@ require __DIR__ . '/partials/header.php';
     <div class="grid-2">
         <!-- Create Category Form -->
         <div class="form-card">
-            <h2>Create Category</h2>
+            <h2><?= $t->e('taxonomy.create_category') ?></h2>
             <form method="post">
                 <?= CsrfProtection::field() ?>
                 <input type="hidden" name="action" value="create_category">
@@ -105,25 +105,25 @@ require __DIR__ . '/partials/header.php';
                     <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">
                 <?php endif; ?>
 
-                <label for="category_name">Name *</label>
+                <label for="category_name"><?= $t->e('taxonomy.name') ?></label>
                 <input type="text" id="category_name" name="category_name" required>
 
-                <label for="category_slug">Slug</label>
+                <label for="category_slug"><?= $t->e('common.slug') ?></label>
                 <input type="text" id="category_slug" name="category_slug">
 
-                <label for="category_description">Description</label>
+                <label for="category_description"><?= $t->e('media.description') ?></label>
                 <textarea id="category_description" name="category_description"></textarea>
 
-                <label for="category_parent">Parent ID</label>
+                <label for="category_parent"><?= $t->e('taxonomy.parent_id') ?></label>
                 <input type="number" id="category_parent" name="category_parent" min="0" value="0">
 
-                <button type="submit">Create Category</button>
+                <button type="submit"><?= $t->e('taxonomy.create_category') ?></button>
             </form>
         </div>
 
         <!-- Create Tag Form -->
         <div class="form-card">
-            <h2>Create Tag</h2>
+            <h2><?= $t->e('taxonomy.create_tag') ?></h2>
             <form method="post">
                 <?= CsrfProtection::field() ?>
                 <input type="hidden" name="action" value="create_tag">
@@ -131,23 +131,23 @@ require __DIR__ . '/partials/header.php';
                     <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey) ?>">
                 <?php endif; ?>
 
-                <label for="tag_name">Name *</label>
+                <label for="tag_name"><?= $t->e('taxonomy.name') ?></label>
                 <input type="text" id="tag_name" name="tag_name" required>
 
-                <label for="tag_slug">Slug</label>
+                <label for="tag_slug"><?= $t->e('common.slug') ?></label>
                 <input type="text" id="tag_slug" name="tag_slug">
 
-                <label for="tag_description">Description</label>
+                <label for="tag_description"><?= $t->e('media.description') ?></label>
                 <textarea id="tag_description" name="tag_description"></textarea>
 
-                <button type="submit">Create Tag</button>
+                <button type="submit"><?= $t->e('taxonomy.create_tag') ?></button>
             </form>
         </div>
     </div>
 
     <!-- Existing Terms -->
     <div class="list-section">
-        <h2>Existing Categories</h2>
+        <h2><?= $t->e('taxonomy.existing_categories') ?></h2>
         <?php if (!empty($categories)): ?>
             <div class="term-list">
                 <?php foreach ($categories as $cat): ?>
@@ -158,10 +158,10 @@ require __DIR__ . '/partials/header.php';
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
-            <p style="color: var(--text-muted);">No categories found or unable to fetch.</p>
+            <p style="color: var(--text-muted);"><?= $t->e('taxonomy.no_categories') ?></p>
         <?php endif; ?>
 
-        <h2>Existing Tags</h2>
+        <h2><?= $t->e('taxonomy.existing_tags') ?></h2>
         <?php if (!empty($tags)): ?>
             <div class="term-list">
                 <?php foreach ($tags as $tag): ?>
@@ -172,7 +172,7 @@ require __DIR__ . '/partials/header.php';
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
-            <p style="color: var(--text-muted);">No tags found or unable to fetch.</p>
+            <p style="color: var(--text-muted);"><?= $t->e('taxonomy.no_tags') ?></p>
         <?php endif; ?>
     </div>
 </div>

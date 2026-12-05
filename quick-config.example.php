@@ -114,4 +114,10 @@ return [
     'ai_model'    => '',
     // Optional: custom endpoint (e.g. 'http://localhost:11434' for Ollama)
     'ai_endpoint' => '',
+
+    // ===========================================
+    // UI LANGUAGE (i18n)
+    // ===========================================
+    // Default web UI language ('en', 'ro', or any file in lang/*.php)
+    'locale' => 'en',
 ];

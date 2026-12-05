@@ -34,6 +34,7 @@ class SiteConfig extends Config
     public const KEY_AI_API_KEY = 'ai_api_key';
     public const KEY_AI_MODEL = 'ai_model';
     public const KEY_AI_ENDPOINT = 'ai_endpoint';
+    public const KEY_LOCALE = 'locale';
 
     /**
      * Get posts endpoint URL.
@@ -362,5 +363,13 @@ class SiteConfig extends Config
             return true;
         }
         return in_array($provider, ['gemini', 'openai'], true) && $this->getAiApiKey() !== '';
+    }
+
+    /**
+     * Get default UI locale (e.g. 'en', 'ro').
+     */
+    public function getLocale(): string
+    {
+        return (string) $this->get(self::KEY_LOCALE, 'en');
     }
 }
