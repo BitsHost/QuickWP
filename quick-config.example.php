@@ -103,4 +103,15 @@ return [
 
     // Optional HMAC-SHA256 secret sent in X-QuickWP-Signature header
     'webhook_secret' => '',
+
+    // ===========================================
+    // AI CONCIERGE (OPTIONAL - MULTILANGUAGE)
+    // ===========================================
+    // Supported providers: 'gemini', 'openai', 'ollama', or '' (disabled)
+    'ai_provider' => '',
+    'ai_api_key'  => '',
+    // Optional: override default model (gemini-2.5-flash / gpt-4o-mini / llama3.2)
+    'ai_model'    => '',
+    // Optional: custom endpoint (e.g. 'http://localhost:11434' for Ollama)
+    'ai_endpoint' => '',
 ];

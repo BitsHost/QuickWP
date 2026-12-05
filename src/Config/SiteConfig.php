@@ -30,6 +30,10 @@ class SiteConfig extends Config
     public const KEY_POST_TEMPLATES = 'post_templates';
     public const KEY_WEBHOOKS = 'webhooks';
     public const KEY_WEBHOOK_SECRET = 'webhook_secret';
+    public const KEY_AI_PROVIDER = 'ai_provider';
+    public const KEY_AI_API_KEY = 'ai_api_key';
+    public const KEY_AI_MODEL = 'ai_model';
+    public const KEY_AI_ENDPOINT = 'ai_endpoint';
 
     /**
      * Get posts endpoint URL.
@@ -301,5 +305,62 @@ class SiteConfig extends Config
     public function getWebhookSecret(): string
     {
         return (string) $this->get(self::KEY_WEBHOOK_SECRET, '');
+    }
+
+    /**
+     * Get configured AI provider ('gemini', 'openai', 'ollama', or '' if disabled).
+     */
+    public function getAiProvider(): string
+    {
+        return strtolower(trim((string) $this->get(self::KEY_AI_PROVIDER, '')));
+    }
+
+    /**
+     * Get AI provider API key (not required for local Ollama).
+     */
+    public function getAiApiKey(): string
+    {
+        return trim((string) $this->get(self::KEY_AI_API_KEY, ''));
+    }
+
+    /**
+     * Get AI model name (or sensible default per provider).
+     */
+    public function getAiModel(): string
+    {
+        $model = trim((string) $this->get(self::KEY_AI_MODEL, ''));
+        if ($model !== '') {
+            return $model;
+        }
+
+        return match ($this->getAiProvider()) {
+            'gemini' => 'gemini-2.5-flash',
+            'openai' => 'gpt-4o-mini',
+            'ollama' => 'llama3.2',
+            default => '',
+        };
+    }
+
+    /**
+     * Get optional custom AI API base endpoint (e.g., http://localhost:11434 for Ollama).
+     */
+    public function getAiEndpoint(): string
+    {
+        return rtrim(trim((string) $this->get(self::KEY_AI_ENDPOINT, '')), '/');
+    }
+
+    /**
+     * Check whether AI Concierge is ready to run.
+     */
+    public function isAiConfigured(): bool
+    {
+        $provider = $this->getAiProvider();
+        if ($provider === '') {
+            return false;
+        }
+        if ($provider === 'ollama') {
+            return true;
+        }
+        return in_array($provider, ['gemini', 'openai'], true) && $this->getAiApiKey() !== '';
     }
 }

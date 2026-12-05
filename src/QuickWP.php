@@ -18,6 +18,7 @@ use QuickWP\Service\UserService;
 use QuickWP\Service\CommentService;
 use QuickWP\Service\HealthService;
 use QuickWP\Webhook\WebhookDispatcher;
+use QuickWP\Ai\AiConciergeService;
 
 /**
  * QuickWP - Main entry point and facade for WordPress REST API operations.
@@ -44,6 +45,7 @@ class QuickWP
     private ?CommentService $commentService = null;
     private ?HealthService $healthService = null;
     private ?WebhookDispatcher $webhookDispatcher = null;
+    private ?AiConciergeService $aiConcierge = null;
 
     public function __construct(SiteConfig $config, ?RestClientInterface $client = null)
     {
@@ -222,6 +224,17 @@ class QuickWP
             $this->webhookDispatcher = new WebhookDispatcher($this->config);
         }
         return $this->webhookDispatcher;
+    }
+
+    /**
+     * Get AiConciergeService for multilanguage draft generation.
+     */
+    public function ai(): AiConciergeService
+    {
+        if ($this->aiConcierge === null) {
+            $this->aiConcierge = new AiConciergeService($this);
+        }
+        return $this->aiConcierge;
     }
 
     /**
