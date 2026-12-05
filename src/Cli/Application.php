@@ -47,6 +47,7 @@ class Application
             'media:upload' => $this->cmdMediaUpload($options, $asJson),
             'export' => $this->cmdExport($options, $asJson),
             'sync' => $this->cmdSync($options, $asJson),
+            'ai:draft' => $this->cmdAiDraft($options, $asJson),
             default => [
                 'code' => 1,
                 'output' => $this->formatError("Unknown command: {$command}. Run 'quickwp help' for usage.", $asJson),
@@ -457,6 +458,48 @@ class Application
         return ['code' => 0, 'output' => sprintf("Synced %s #%d (%s -> %s) => target #%d (%s)\n", $type, $id, $from, $to, (int) $newId, (string) ($link ?? ''))];
     }
 
+    /**
+     * @param array<string, string|bool> $options
+     * @return array{code: int, output: string}
+     */
+    private function cmdAiDraft(array $options, bool $asJson): array
+    {
+        $siteKey = is_string($options['site'] ?? null) ? $options['site'] : '';
+        $prompt = is_string($options['prompt'] ?? null) ? $options['prompt'] : '';
+        $type = is_string($options['type'] ?? null) ? $options['type'] : 'post';
+        $lang = is_string($options['lang'] ?? null) ? $options['lang'] : 'auto';
+        $url = is_string($options['url'] ?? null) ? $options['url'] : '';
+
+        if ($prompt === '') {
+            return ['code' => 1, 'output' => $this->formatError('Usage: quickwp ai:draft --prompt="Write a summary about..." [--url=https://...] [--lang=ro] [--type=post|page]', $asJson)];
+        }
+
+        $qwp = $this->createQuickWP($siteKey);
+        $res = $qwp->ai()->draftFromPrompt($prompt, [
+            'type' => $type,
+            'language' => $lang,
+            'source_url' => $url,
+            'create_draft' => true,
+        ]);
+
+        if (empty($res['ok'])) {
+            return ['code' => 1, 'output' => $this->formatError((string) ($res['error'] ?? 'AI draft failed.'), $asJson)];
+        }
+
+        if ($asJson) {
+            return ['code' => 0, 'output' => $this->toJson($res)];
+        }
+
+        return ['code' => 0, 'output' => sprintf(
+            "AI Draft created #%d [%s/%s]: %s (%s)\n",
+            (int) ($res['id'] ?? 0),
+            (string) ($res['provider'] ?? ''),
+            (string) ($res['model'] ?? ''),
+            (string) ($res['draft']['title'] ?? ''),
+            (string) ($res['link'] ?? '')
+        )];
+    }
+
     private function formatError(string $message, bool $asJson): string
     {
         if ($asJson) {
@@ -496,6 +539,8 @@ Commands:
          --out=./backup
   sync --from=staging --to=prod --id=83         Sync a post/page between two sites
        [--type=post|page] [--status=draft] [--target-id=ID]
+  ai:draft --prompt="..." [--url=https://...]   Generate a multilingual draft via AI Concierge
+           [--lang=auto|ro|en] [--type=post|page] [--site=key]
 
 Global Options:
   --json                                        Output machine-readable JSON
