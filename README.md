@@ -1,4 +1,4 @@
-# QuickWP – WordPress REST API Toolkit (v3.0)
+# QuickWP – WordPress REST API Toolkit (v3)
 
 [![PHP Version](https://img.shields.io/badge/PHP-8.3%2B-blue)](https://php.net)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
@@ -33,8 +33,8 @@ composer install
 - **Multi-Site CLI (`bin/quickwp`)** – `site:list`, `site:check --all`, `post:list`, `post:create --file=article.md`, `media:upload`, `export`, `sync`, and `ai:draft` with global `--json` output.
 - **Outbound Webhooks** – Optional HMAC-SHA256 signed event notifications (`post.published`, `page.published`, `*`) for n8n, Make, Zapier, Slack, Telegram, or social automation.
 - **Local MCP Server (`bin/quickwp-mcp`)** – Native JSON-RPC 2.0 `stdio` server exposing 11 draft-first WordPress tools to Antigravity, Claude Desktop, or Cursor without putting credentials in prompts.
-- **AI Concierge (Optional, Multilanguage)** – Provider-agnostic (`Gemini`, `OpenAI`, or local `Ollama`) voice/text draft generator with real site taxonomy context and strict draft-first workflow.
-- **Lightweight Editorial Web UI (`public/`)** – Zero-build vanilla JS HTML toolbar with Write/Split/Preview, visual Media Picker modal, Schedule/Author/Sticky/ACF controls, Menus, Comments, CSRF protection, and hardened `AccessControl`.
+- **AI Concierge (Optional, Multilanguage)** – Provider-agnostic (`Gemini`, `OpenAI`, or local `Ollama`, with automatic Google AI Studio / Vertex Express routing) voice/text draft generator **and existing Post/Page refiner** (`draft_copy` / `update` / `preview`) with Type/Status filters and strict draft-first workflow.
+- **Lightweight Editorial Web UI (`public/`)** – Zero-build vanilla JS HTML toolbar with Write/Split/Preview, visual Media Picker modal, **Recent Drafts review card with 1-click Publish**, Quick Edit live title search + Status filter, Schedule/Author/Sticky/ACF controls, Menus, Comments, **zero-dependency UI i18n (`EN` / `RO` switcher)**, CSRF protection, and hardened `AccessControl`.
 
 ## 📁 Project Structure
 
@@ -62,6 +62,8 @@ QuickWP/
 │   │   ├── RestClient.php        # cURL client with retry/backoff & local uploads
 │   │   ├── RestClientInterface.php
 │   │   └── SessionHelper.php     # Unified secure session startup (HTTPS-aware)
+│   ├── I18n/
+│   │   └── Translator.php        # Zero-dep UI localization (lang/*.php, fallback en)
 │   ├── Mcp/
 │   │   └── McpServer.php         # JSON-RPC 2.0 MCP server (11 tools)
 │   ├── Service/
@@ -79,12 +81,13 @@ QuickWP/
 │   │   └── SyncService.php       # Cross-site post/page sync (staging -> prod)
 │   └── Webhook/
 │       └── WebhookDispatcher.php # Outbound JSON webhooks with HMAC-SHA256
+├── lang/                         # UI translations (en.php, ro.php; auto-discovered)
 ├── public/                       # Editorial Web UI (zero npm/build)
-│   ├── index.php                 # Dashboard + Health Check + AI Concierge bar
+│   ├── index.php                 # Dashboard + AI Concierge + Recent Drafts + Health Check
 │   ├── quick-post.php            # 2-column Post editor + Live Preview + Media Picker
 │   ├── quick-page.php            # 2-column Page editor + Live Preview + Media Picker
-│   ├── quick-edit.php            # Quick Edit by ID (2-column + Live Preview)
-│   ├── quick-list.php            # Browse content + bulk actions
+│   ├── quick-edit.php            # Quick Edit with live title search, Status filter & Preview
+│   ├── quick-list.php            # Browse content + Quick Status Tabs + 1-click Publish + Bulk
 │   ├── quick-media.php           # Upload Media + visual Media Library Browser
 │   ├── quick-cpt.php             # Custom Post Types
 │   ├── quick-taxonomy.php        # Categories & Tags
@@ -94,7 +97,7 @@ QuickWP/
 │   ├── assets/                   # style.css, editor.js, taxonomy-picker.js
 │   └── partials/                 # bootstrap.php, header.php, footer.php, site-switcher.php
 ├── docs/                         # Detailed guides
-├── tests/                        # PHPUnit 11 test suite (70 tests)
+├── tests/                        # PHPUnit 11 test suite (81 tests)
 ├── quick-config.example.php      # Configuration template
 └── quick-sites.example.php       # Multi-site configuration template
 ```

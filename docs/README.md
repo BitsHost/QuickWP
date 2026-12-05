@@ -1,4 +1,4 @@
-# QuickWP v3.0 Documentation
+# QuickWP v3 Documentation
 
 Complete documentation for the **QuickWP** WordPress REST API Toolkit, CLI, MCP Server, AI Concierge, and Editorial Web Console.
 
@@ -8,9 +8,9 @@ Complete documentation for the **QuickWP** WordPress REST API Toolkit, CLI, MCP 
 - [CLI & Automation](CLI_AND_AUTOMATION.md) – Multi-site `bin/quickwp` CLI, Markdown + Frontmatter publishing, Export, Cross-Site Sync, and Outbound Webhooks (HMAC-SHA256)
 - [MCP Server & AI Concierge](MCP_AND_AI_CONCIERGE.md) – Local `bin/quickwp-mcp` server for Antigravity / Claude Desktop / Cursor + optional multilingual voice/text AI Concierge
 - [Main README & Config Reference](../README.md) – Full facade reference and configuration table
-- [Changelog](../CHANGELOG.md) – Release notes from `v2.0` to `v3.0`
+- [Changelog](../CHANGELOG.md) – Release notes from `v2.0` to `v3.x`
 
-## Architecture Overview (v3.0)
+## Architecture Overview (v3)
 
 QuickWP separates its deterministic core engine from optional interfaces (Web UI, CLI, MCP, AI Concierge), with **zero external runtime dependencies**:
 
@@ -68,4 +68,5 @@ QuickWP separates its deterministic core engine from optional interfaces (Web UI
 | `MarkdownParser` | `QuickWP\Content` | Zero-dependency YAML-style frontmatter + Markdown to HTML |
 | `Application` | `QuickWP\Cli` | Multi-site CLI command router (`bin/quickwp`) |
 | `McpServer` | `QuickWP\Mcp` | JSON-RPC 2.0 MCP server (`bin/quickwp-mcp`, 11 tools) |
-| `AiConciergeService` | `QuickWP\Ai` | Provider-agnostic multilingual AI draft generator (`draft`-only) |
+| `AiConciergeService` | `QuickWP\Ai` | Provider-agnostic multilingual AI draft generator & existing-item refiner |
+| `Translator` | `QuickWP\I18n` | Zero-dependency UI localization (`lang/*.php`, automatic `en` fallback) |

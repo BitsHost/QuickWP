@@ -2,6 +2,30 @@
 
 All notable changes to **QuickWP** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **UI Localization / i18n (`src/I18n/Translator.php`, `lang/en.php`, `lang/ro.php`)**: zero-dependency PHP array translations with automatic `en` fallback, `SiteConfig::getLocale()`, `EN | RO` session switcher in header & dashboard, and translated `editor.js` labels.
+- **Drafts Review & 1-Click Publish Workflow**:
+  - Dashboard **Recent Drafts** card (`public/index.php`) with live Type (`Post`/`Page`) + Title filtering, Edit shortcut, and 1-click Publish (CSRF + confirmation + webhook).
+  - **AI Concierge Refine Mode** Type + Status filters (`All`, `Draft`, `Published`, `Scheduled`, `Pending`, `Private`).
+  - **Quick Edit** Status filter + `context=edit` support (`public/quick-edit.php`).
+  - **Browse** quick status tabs (`All | Draft | Published | Pending | Trash`), 1-click Publish row action, and **Drafts** nav shortcut (`public/quick-list.php`, `public/partials/header.php`).
+- **Docs**: added `.htaccess` `QSA` / query-string stripping troubleshooting note in `docs/GETTING_STARTED.md`.
+
+---
+
+## [3.0.1] - 2026-12-05
+
+### Added
+- **AI Refine Existing (`AiConciergeService::refineExisting()`, CLI `ai:refine`)**: edit/refine existing WordPress Posts and Pages via AI with safe `draft_copy` default, `update`, or `preview` modes.
+- **Quick Edit Live Search & Picker (`public/quick-edit.php`)**: search existing items by title or select from a live-filtered dropdown instead of memorizing post IDs.
+
+### Changed
+- Updated default Gemini model to `gemini-3.5-flash-lite` with automatic Google AI Studio (`AIza...`) vs Vertex AI Express (`AQ....`) endpoint routing and cleaner provider error extraction.
+
+---
+
 ## [3.0.0] - 2026-12-05
 
 ### Added
