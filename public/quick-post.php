@@ -81,6 +81,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $postId = QuickWP::getId($result);
                     $postLink = QuickWP::getLink($result);
 
+                    if ($status === 'publish') {
+                        $qwp->webhooks()->dispatch('post.published', [
+                            'id' => $postId,
+                            'title' => $title,
+                            'link' => $postLink,
+                            'site' => $siteKey,
+                        ]);
+                    }
+
                     if ($postLink) {
                         $message = 'Post created: <a href="' . htmlspecialchars($postLink, ENT_QUOTES, 'UTF-8') . '" target="_blank">View Post</a> (ID: ' . (int) $postId . ')';
                     } elseif ($postId) {

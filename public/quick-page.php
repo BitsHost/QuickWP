@@ -79,6 +79,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pageId = QuickWP::getId($result);
                     $pageLink = QuickWP::getLink($result);
 
+                    if ($status === 'publish') {
+                        $qwp->webhooks()->dispatch('page.published', [
+                            'id' => $pageId,
+                            'title' => $title,
+                            'link' => $pageLink,
+                            'site' => $siteKey,
+                        ]);
+                    }
+
                     if ($pageLink) {
                         $message = 'Page created: <a href="' . htmlspecialchars($pageLink, ENT_QUOTES, 'UTF-8') . '" target="_blank">View Page</a> (ID: ' . (int) $pageId . ')';
                     } elseif ($pageId) {

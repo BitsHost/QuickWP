@@ -89,4 +89,18 @@ return [
 
     // For access_mode = 'token'
     'access_token' => 'set-a-long-random-token-here',
+
+    // ===========================================
+    // OUTBOUND WEBHOOKS (OPTIONAL)
+    // ===========================================
+    // Trigger external automations (n8n, Make, Zapier, Slack, Telegram, social)
+    // when content is published. Leave empty to disable.
+    'webhooks' => [
+        // 'post.published' => 'https://n8n.example.com/webhook/quickwp-post',
+        // 'page.published' => 'https://n8n.example.com/webhook/quickwp-page',
+        // '*'              => ['https://hooks.example.com/all-events'],
+    ],
+
+    // Optional HMAC-SHA256 secret sent in X-QuickWP-Signature header
+    'webhook_secret' => '',
 ];

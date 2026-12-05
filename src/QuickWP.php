@@ -17,6 +17,7 @@ use QuickWP\Service\TemplateService;
 use QuickWP\Service\UserService;
 use QuickWP\Service\CommentService;
 use QuickWP\Service\HealthService;
+use QuickWP\Webhook\WebhookDispatcher;
 
 /**
  * QuickWP - Main entry point and facade for WordPress REST API operations.
@@ -42,6 +43,7 @@ class QuickWP
     private ?UserService $userService = null;
     private ?CommentService $commentService = null;
     private ?HealthService $healthService = null;
+    private ?WebhookDispatcher $webhookDispatcher = null;
 
     public function __construct(SiteConfig $config, ?RestClientInterface $client = null)
     {
@@ -209,6 +211,17 @@ class QuickWP
             $this->healthService = new HealthService($this->config, $this->client);
         }
         return $this->healthService;
+    }
+
+    /**
+     * Get WebhookDispatcher for outbound lifecycle notifications.
+     */
+    public function webhooks(): WebhookDispatcher
+    {
+        if ($this->webhookDispatcher === null) {
+            $this->webhookDispatcher = new WebhookDispatcher($this->config);
+        }
+        return $this->webhookDispatcher;
     }
 
     /**
