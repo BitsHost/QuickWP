@@ -1,105 +1,71 @@
-# QuickWP Documentation
+# QuickWP v3.0 Documentation
 
-Detailed documentation for the QuickWP WordPress REST API Toolkit.
+Complete documentation for the **QuickWP** WordPress REST API Toolkit, CLI, MCP Server, AI Concierge, and Editorial Web Console.
 
-## Table of Contents
+## Guides
 
-- [Getting Started](GETTING_STARTED.md) – Installation and initial setup
-- [Configuration](../README.md#%EF%B8%8F-configuration-reference) – All configuration options explained
-- [API Reference](../README.md#-api-reference) – Complete class and method reference
-- [Programmatic Usage](../README.md#-programmatic-usage) – Code examples and use cases
-- [Security Best Practices](../README.md#%EF%B8%8F-security-best-practices) – Hardening and access control
+- [Getting Started](GETTING_STARTED.md) – Prerequisites (PHP 8.3+), setup, Application Passwords, and connection verification
+- [CLI & Automation](CLI_AND_AUTOMATION.md) – Multi-site `bin/quickwp` CLI, Markdown + Frontmatter publishing, Export, Cross-Site Sync, and Outbound Webhooks (HMAC-SHA256)
+- [MCP Server & AI Concierge](MCP_AND_AI_CONCIERGE.md) – Local `bin/quickwp-mcp` server for Antigravity / Claude Desktop / Cursor + optional multilingual voice/text AI Concierge
+- [Main README & Config Reference](../README.md) – Full facade reference and configuration table
+- [Changelog](../CHANGELOG.md) – Release notes from `v2.0` to `v3.0`
 
-## Quick Links
+## Architecture Overview (v3.0)
 
-### For Users
+QuickWP separates its deterministic core engine from optional interfaces (Web UI, CLI, MCP, AI Concierge), with **zero external runtime dependencies**:
 
-If you just want to use the web interface:
-
-1. Run `composer install`
-2. Copy `quick-config.example.php` to `quick-config.php`
-3. Edit `quick-config.php` with your WordPress site details
-4. Open `public/index.php` in your browser
-
-### For Developers
-
-If you want to use QuickWP programmatically:
-
-```php
-<?php
-require_once __DIR__ . '/vendor/autoload.php';
-
-use QuickWP\QuickWP;
-
-$qwp = QuickWP::init(__DIR__);
-
-// Create content
-$qwp->posts()->create(['title' => 'Hello', 'content' => 'World']);
-$qwp->pages()->create(['title' => 'About', 'content' => 'About us']);
-$qwp->media()->upload($_FILES['image']);
-$qwp->taxonomy()->createCategory(['name' => 'News']);
+```text
+┌───────────────┐   ┌───────────────┐   ┌───────────────┐   ┌──────────────────┐
+│ Editorial UI  │   │  CLI Engine   │   │  MCP Server   │   │   AI Concierge   │
+│  (public/)    │   │ (bin/quickwp) │   │(bin/quickwp-  │   │ (Gemini/OpenAI/  │
+│               │   │               │   │     mcp)      │   │  Ollama local)   │
+└───────┬───────┘   └───────┬───────┘   └───────┬───────┘   └────────┬─────────┘
+        └───────────────────┴───────────────────┴────────────────────┘
+                                        │
+                                        ▼
+                            ┌───────────────────────┐
+                            │   QuickWP (Facade)    │
+                            └───────────┬───────────┘
+                                        │
+        ┌───────────────────────────────┼───────────────────────────────┐
+        ▼                               ▼                               ▼
+┌───────────────────┐       ┌───────────────────────┐       ┌───────────────────────┐
+│  AbstractService  │       │   WebhookDispatcher   │       │    MarkdownParser     │
+│  Post / Page /    │       │  (HMAC-SHA256 JSON    │       │  (Frontmatter + MD    │
+│  CPT / Media /    │       │   outbound events)    │       │   -> clean HTML)      │
+│  Taxonomy / Menu /│       └───────────────────────┘       └───────────────────────┘
+│  Template / User /│
+│  Comment / Health │
+│  + SyncService    │
+└─────────┬─────────┘
+          ▼
+┌───────────────────┐
+│RestClientInterface│
+│ RestClient (cURL) │  (timeouts, retry/backoff on 429/5xx, local & web uploads)
+└─────────┬─────────┘
+          ▼
+┌───────────────────┐
+│WordPress REST API │
+└───────────────────┘
 ```
 
-## Architecture Overview
+## Core Classes
 
-QuickWP follows a clean service-oriented architecture:
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      QuickWP (Facade)                       │
-├─────────────────────────────────────────────────────────────┤
-│  Provides a simple, unified API for all WordPress operations│
-└───────────────────────────┬─────────────────────────────────┘
-                            │
-        ┌───────────────────┼───────────────────┐
-        │                   │                   │
-        ▼                   ▼                   ▼
-┌───────────────┐   ┌───────────────┐   ┌───────────────┐
-│  PostService  │   │  PageService  │   │ MediaService  │
-│  CptService   │   │TaxonomyService│   │  MenuService  │
-└───────┬───────┘   └───────┬───────┘   └───────┬───────┘
-        │                   │                   │
-        └───────────────────┼───────────────────┘
-                            │
-                            ▼
-                    ┌───────────────┐
-                    │  RestClient   │
-                    │   (cURL)      │
-                    └───────┬───────┘
-                            │
-                            ▼
-                    ┌───────────────┐
-                    │  WordPress    │
-                    │   REST API    │
-                    └───────────────┘
-```
-
-## Key Classes
-
-| Class | Purpose |
-|-------|---------|
-| `QuickWP` | Main facade – entry point for all operations |
-| `Bootstrap` | Factory class for creating services with dependencies |
-| `SiteConfig` | Holds site configuration (endpoints, credentials) |
-| `ConfigLoader` | Loads and merges configuration from files |
-| `RestClient` | cURL-based HTTP client for REST API calls |
-| `AccessControl` | Handles access protection (basic auth, token) |
-| `PostService` | CRUD operations for posts |
-| `PageService` | CRUD operations for pages |
-| `CptService` | CRUD operations for custom post types |
-| `MediaService` | Media upload and management |
-| `TaxonomyService` | Categories, tags, and custom taxonomies |
-| `MenuService` | WordPress menu operations |
-| `TemplateService` | Fetch available page/post templates |
-
-## Design Principles
-
-1. **Dependency Injection** – Services receive their dependencies via constructor
-2. **Immutable Config** – Configuration objects are read-only after creation
-3. **Standardized Responses** – All operations return consistent response arrays
-4. **Lazy Loading** – Services are created on first access
-5. **Single Responsibility** – Each service handles one type of content
-
-## Contributing
-
-See the main [README.md](../README.md) for development setup instructions.
+| Class | Namespace | Responsibility |
+|-------|-----------|----------------|
+| `QuickWP` | `QuickWP` | Main facade with lazy-loaded services and response helpers |
+| `Bootstrap` | `QuickWP` | Static service factory |
+| `SiteConfig` / `ConfigLoader` | `QuickWP\Config` | Immutable site configuration, endpoint derivation, multi-site merging |
+| `RestClient` / `RestClientInterface` | `QuickWP\Http` | cURL client with retry/backoff, `Retry-After`, `uploadFile()` & `uploadLocalFile()` |
+| `AccessControl` / `CsrfProtection` / `SessionHelper` | `QuickWP\Http` | Timing-safe auth (`hash_equals`), session CSRF tokens, HTTPS-aware cookies |
+| `AbstractService` | `QuickWP\Service` | Shared credentials, URL builders, ID list parsing, `fetchAllPages()` (`listAll()`) |
+| `PostService`, `PageService`, `CptService` | `QuickWP\Service` | Content CRUD, clearable update fields, `meta` & `acf` support |
+| `MediaService` | `QuickWP\Service` | `$_FILES` upload, `uploadFromPath()` (CLI/scripts), Featured Image |
+| `TaxonomyService`, `MenuService`, `TemplateService` | `QuickWP\Service` | Categories/tags, WP 5.9+ Menus, REST schema templates |
+| `UserService`, `CommentService`, `HealthService` | `QuickWP\Service` | Users (`/users/me`), comment moderation, connectivity/auth health checks |
+| `SyncService` | `QuickWP\Service` | Cross-site post/page copy & update (draft-first) |
+| `WebhookDispatcher` | `QuickWP\Webhook` | Outbound JSON webhooks with optional HMAC-SHA256 signing |
+| `MarkdownParser` | `QuickWP\Content` | Zero-dependency YAML-style frontmatter + Markdown to HTML |
+| `Application` | `QuickWP\Cli` | Multi-site CLI command router (`bin/quickwp`) |
+| `McpServer` | `QuickWP\Mcp` | JSON-RPC 2.0 MCP server (`bin/quickwp-mcp`, 11 tools) |
+| `AiConciergeService` | `QuickWP\Ai` | Provider-agnostic multilingual AI draft generator (`draft`-only) |
