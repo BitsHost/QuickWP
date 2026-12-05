@@ -36,27 +36,60 @@ $params = [
 if ($status !== 'any') {
     $params['status'] = $status;
 } else {
-    $params['status'] = 'any'; // Get all statuses
+    $params['status'] = 'any';
 }
+$params['context'] = 'edit';
 
 if ($search !== '') {
     $params['search'] = $search;
 }
 
+$bulkMessage = null;
+$bulkError = null;
+
+// Handle 1-click single publish action
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['single_action'] ?? '') === 'publish_single') {
+    if (!CsrfProtection::validate()) {
+        $bulkError = $t->get('common.csrf_error');
+    } else {
+        $pubId = (int) ($_POST['single_item_id'] ?? 0);
+        if ($pubId > 0) {
+            $pubRes = $service->update($pubId, ['status' => 'publish']);
+            if (QuickWP::isSuccess($pubRes)) {
+                $pubLink = QuickWP::getLink($pubRes);
+                $qwp->webhooks()->dispatch($itemType . '.published', [
+                    'id' => $pubId,
+                    'link' => $pubLink,
+                    'site' => $siteKey,
+                ]);
+                $bulkMessage = $t->get('drafts.published_msg') . ' #' . $pubId . '.';
+            } else {
+                $bulkError = QuickWP::getError($pubRes);
+            }
+        }
+    }
+}
+
 $result = $service->list($params);
 
 if (QuickWP::isSuccess($result)) {
-    $items = $result['json'] ?? [];
-    // Get total from headers if available
-    $totalItems = (int)($result['headers']['x-wp-total'] ?? count($items));
-    $totalPages = (int)($result['headers']['x-wp-totalpages'] ?? ceil($totalItems / $perPage));
+    $rawItems = is_array($result['json'] ?? null) ? $result['json'] : [];
+    $items = $rawItems;
+    if ($status !== 'any') {
+        $items = array_values(array_filter(
+            $items,
+            static fn (array $item): bool => (string) ($item['status'] ?? '') === $status
+        ));
+    }
+    $wasFiltered = count($items) !== count($rawItems);
+    // Get total from headers if available (fallback to filtered count only if WP ignored status filter)
+    $totalItems = $wasFiltered ? count($items) : (int)($result['headers']['x-wp-total'] ?? count($items));
+    $totalPages = $wasFiltered ? max(1, (int) ceil($totalItems / $perPage)) : (int)($result['headers']['x-wp-totalpages'] ?? ceil($totalItems / $perPage));
 } else {
     $error = 'Could not fetch items: ' . QuickWP::getError($result);
 }
 
 // Handle bulk actions
-$bulkMessage = null;
-$bulkError = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['bulk_action']) && !empty($_POST['item_ids'])) {
     if (!CsrfProtection::validate()) {
@@ -124,7 +157,8 @@ $navLinks = [
     ['url' => 'quick-menus.php', 'label' => $t->get('nav.menus')],
     ['url' => 'quick-comments.php', 'label' => $t->get('nav.comments')],
     ['url' => 'quick-edit.php', 'label' => $t->get('nav.edit')],
-    ['url' => 'quick-list.php', 'label' => $t->get('nav.browse'), 'active' => true],
+    ['url' => 'quick-list.php?status=draft', 'label' => $t->get('nav.drafts'), 'active' => $status === 'draft'],
+    ['url' => 'quick-list.php', 'label' => $t->get('nav.browse'), 'active' => $status !== 'draft'],
 ];
 
 // Build query string for pagination
@@ -356,7 +390,12 @@ function buildQueryString(array $params, string $siteKey): string {
 <div class="container">
     <nav class="nav">
         <?php foreach ($navLinks as $link): ?>
-            <a href="<?= $link['url'] . $siteSuffix ?>" class="<?= !empty($link['active']) ? 'active' : '' ?>">
+            <?php
+            $linkHref = strpos($link['url'], '?') !== false
+                ? $link['url'] . $siteParam
+                : $link['url'] . $siteSuffix;
+            ?>
+            <a href="<?= htmlspecialchars($linkHref, ENT_QUOTES, 'UTF-8') ?>" class="<?= !empty($link['active']) ? 'active' : '' ?>">
                 <?= htmlspecialchars($link['label']) ?>
             </a>
         <?php endforeach; ?>
@@ -377,6 +416,27 @@ function buildQueryString(array $params, string $siteKey): string {
     </nav>
 
     <h1><?= $t->e('browse.heading') ?></h1>
+
+    <!-- Quick Status Tabs -->
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;">
+        <?php
+        $quickTabs = [
+            'any'     => $t->get('status.all'),
+            'draft'   => $t->get('status.draft'),
+            'publish' => $t->get('status.published'),
+            'pending' => $t->get('status.pending'),
+            'trash'   => $t->get('comments.trash'),
+        ];
+        foreach ($quickTabs as $tabKey => $tabLabel):
+            $tabUrl = buildQueryString(['type' => $itemType, 'status' => $tabKey, 'search' => $search], $siteKey);
+            $isTabActive = ($status === $tabKey);
+        ?>
+            <a href="<?= htmlspecialchars($tabUrl, ENT_QUOTES, 'UTF-8') ?>"
+               style="padding: 5px 12px; border-radius: 16px; text-decoration: none; font-size: 0.84rem; font-weight: 600; <?= $isTabActive ? 'background: var(--primary); color: #fff;' : 'background: #eef3f7; color: var(--primary);' ?>">
+                <?= htmlspecialchars($tabLabel, ENT_QUOTES, 'UTF-8') ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
 
     <?php if ($error): ?>
         <div class="message error"><?= htmlspecialchars($error) ?></div>
@@ -490,6 +550,9 @@ function buildQueryString(array $params, string $siteKey): string {
                             </td>
                             <td class="actions">
                                 <a href="quick-edit.php?action=load&item_type=<?= $itemType ?>&item_id=<?= (int)$item['id'] ?><?= $siteParam ?>"><?= $t->e('nav.edit') ?></a>
+                                <?php if (($item['status'] ?? '') !== 'publish' && ($item['status'] ?? '') !== 'trash'): ?>
+                                    <a href="#" onclick="return publishSingleItem(<?= (int)$item['id'] ?>)" style="color: var(--success); font-weight: 600;"><?= $t->e('drafts.publish_now') ?></a>
+                                <?php endif; ?>
                                 <?php if (!empty($item['link'])): ?>
                                     <a href="<?= htmlspecialchars($item['link']) ?>" target="_blank" class="view"><?= $t->e('media.view') ?></a>
                                 <?php endif; ?>
@@ -499,6 +562,16 @@ function buildQueryString(array $params, string $siteKey): string {
             </tbody>
         </table>
         </form><!-- End bulk form -->
+
+        <!-- Hidden single-item quick publish form -->
+        <form method="post" id="single-publish-form" style="display: none;">
+            <?= CsrfProtection::field() ?>
+            <input type="hidden" name="single_action" value="publish_single">
+            <input type="hidden" name="single_item_id" id="single_item_id" value="0">
+            <?php if ($siteKey !== ''): ?>
+                <input type="hidden" name="site" value="<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>">
+            <?php endif; ?>
+        </form>
 
         <?php if ($totalPages > 1): ?>
             <div class="pagination">
@@ -554,6 +627,19 @@ function buildQueryString(array $params, string $siteKey): string {
 </div>
 
 <script>
+function publishSingleItem(id) {
+    if (!confirm(<?= json_encode($t->get('drafts.confirm_publish')) ?>)) {
+        return false;
+    }
+    var inp = document.getElementById('single_item_id');
+    var form = document.getElementById('single-publish-form');
+    if (inp && form) {
+        inp.value = String(id);
+        form.submit();
+    }
+    return false;
+}
+
 function toggleAll(checkbox) {
     document.querySelectorAll('.item-checkbox').forEach(cb => {
         cb.checked = checkbox.checked;
